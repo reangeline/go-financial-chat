@@ -24,7 +24,7 @@ type User struct {
 }
 
 func (u User) IDUser() string       { return u.idUser }
-func (u User) Name() string         { return u.username }
+func (u User) UserName() string     { return u.username }
 func (u User) Email() Email         { return u.email }
 func (u User) PassHash() string     { return u.passHash }
 func (u User) CreatedAt() time.Time { return u.createdAt }

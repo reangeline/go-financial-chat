@@ -51,8 +51,8 @@ func TestUser_TableDriven(t *testing.T) {
 			if u.IDUser() != tc.idUser {
 				t.Fatalf("id mismatch: %q vs %q", u.IDUser(), tc.idUser)
 			}
-			if u.Name() != tc.username {
-				t.Fatalf("name mismatch: %q vs %q", u.Name(), tc.username)
+			if u.UserName() != tc.username {
+				t.Fatalf("name mismatch: %q vs %q", u.UserName(), tc.username)
 			}
 			wantEmail := entity_user.NormalizeEmail(tc.email)
 			if diff := cmp.Diff(wantEmail, u.Email().String()); diff != "" {
@@ -84,8 +84,8 @@ func TestUser_Behaviors(t *testing.T) {
 		if err := u.RenameUserName(" Renato  "); err != nil {
 			t.Fatalf("unexpected: %v", err)
 		}
-		if u.Name() != "Renato" {
-			t.Fatalf("name should be trimmed, got %q", u.Name())
+		if u.UserName() != "Renato" {
+			t.Fatalf("name should be trimmed, got %q", u.UserName())
 		}
 	})
 	t.Run("Rename_invalido", func(t *testing.T) {
