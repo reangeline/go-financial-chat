@@ -1,4 +1,4 @@
-package usecase
+package user_usecase
 
 import (
 	"time"
@@ -22,6 +22,10 @@ func (uc *CreateUserUseCase) Execute(idUser, username, email, passHash string, c
 	user, err := entity_user.NewUser(idUser, username, email, passHash, createdAt)
 	if err != nil {
 		return entity_user.User{}, err
+	}
+
+	if isExist, _ := uc.userRepository.FindByEmail(user.Email()); isExist.IDUser() != "" {
+		return entity_user.User{}, ErrEmailAlreadyInUse
 	}
 
 	if err := uc.userRepository.Save(user); err != nil {

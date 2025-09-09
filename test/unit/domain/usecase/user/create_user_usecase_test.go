@@ -6,36 +6,9 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
-	contract_repository_interface "github.com/reangeline/go-financial-chat/internal/domain/contract/repository/user"
 	entity_user "github.com/reangeline/go-financial-chat/internal/domain/entity/user"
 	usecase "github.com/reangeline/go-financial-chat/internal/domain/usecase/user"
 )
-
-type fakeUserRepo struct {
-	created   []entity_user.User
-	createErr error
-}
-
-var _ contract_repository_interface.UserRepositoryInterface = (*fakeUserRepo)(nil)
-
-func (r *fakeUserRepo) Save(u entity_user.User) error {
-	if r.createErr != nil {
-		return r.createErr
-	}
-
-	r.created = append(r.created, u)
-	return nil
-}
-
-func (r *fakeUserRepo) FindByEmail(email string) (entity_user.User, error) {
-	for _, u := range r.created {
-		if u.Email().String() == email {
-			return u, nil
-		}
-
-	}
-	return entity_user.User{}, nil
-}
 
 func TestCreateUserUseCase_Execute_TableDriven(t *testing.T) {
 	t.Parallel()
@@ -50,6 +23,7 @@ func TestCreateUserUseCase_Execute_TableDriven(t *testing.T) {
 
 	tests := []struct {
 		nameTest   string
+		seed       []entity_user.User
 		repoErr    error
 		in         input
 		wantErr    error
@@ -60,6 +34,14 @@ func TestCreateUserUseCase_Execute_TableDriven(t *testing.T) {
 			in:         input{"U-1", "Renato", "  REANGELINE@Example.com  ", "hash123", baseTime},
 			wantErr:    nil,
 			wantCreate: true,
+		},
+		{
+			nameTest: "duplicated_email",
+			seed: []entity_user.User{
+				mustUser(entity_user.NewUser("U-0", "Old", "reangeline@example.com", "h", baseTime)),
+			},
+			in:      input{"U-2", "Alice2", "reangeline@EXAMPLE.COM", "h456", baseTime},
+			wantErr: usecase.ErrEmailAlreadyInUse,
 		},
 		{
 			nameTest:   "error_validation_email_invalid",
@@ -87,13 +69,29 @@ func TestCreateUserUseCase_Execute_TableDriven(t *testing.T) {
 		t.Run(tc.nameTest, func(t *testing.T) {
 			t.Parallel()
 
-			repo := &fakeUserRepo{createErr: tc.repoErr}
+			repo := &FakeUserRepo{createErr: tc.repoErr}
+
+			for _, u := range tc.seed {
+				repo.Seed(u)
+			}
+
+			repo.createErr = tc.repoErr
 			uc := usecase.NewCreateUserUseCase(repo)
 
 			u, err := uc.Execute(tc.in.iduser, tc.in.username, tc.in.email, tc.in.passHash, tc.in.at)
 
 			if (tc.wantErr == nil && err != nil) || (tc.wantErr != nil && err != tc.wantErr) {
 				t.Fatalf("unexpected error: want %v, got %v", tc.wantErr, err)
+			}
+
+			if tc.wantErr != nil {
+				if tc.wantErr == usecase.ErrEmailAlreadyInUse || tc.wantErr == entity_user.ErrInvalidEmail {
+					if countByEmail(repo, entity_user.NormalizeEmail(tc.in.email)) != len(tc.seed) {
+						t.Fatalf("should not create on error; seed=%d created=%d",
+							len(tc.seed), countByEmail(repo, entity_user.NormalizeEmail(tc.in.email)))
+					}
+				}
+				return
 			}
 
 			if !tc.wantCreate {
@@ -133,4 +131,26 @@ func TestCreateUserUseCase_Execute_TableDriven(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Helpers
+
+func mustUser(u entity_user.User, err error) entity_user.User {
+	if err != nil {
+		panic(err)
+	}
+	return u
+}
+
+func countByEmail(repo *FakeUserRepo, email string) int {
+	repo.mu.RLock()
+	defer repo.mu.RUnlock()
+	norm := entity_user.NormalizeEmail(email)
+	cnt := 0
+	for _, u := range repo.created {
+		if u.Email().String() == norm {
+			cnt++
+		}
+	}
+	return cnt
 }
