@@ -1,4 +1,4 @@
-package user_usecase_test
+package mocks
 
 import (
 	"sync"
@@ -9,32 +9,32 @@ import (
 
 type FakeUserRepo struct {
 	mu        sync.RWMutex
-	created   []entity_user.User
-	createErr error
-	findErr   error
+	Created   []entity_user.User
+	CreateErr error
+	FindErr   error
 }
 
 var _ contract_repository_interface.UserRepositoryInterface = (*FakeUserRepo)(nil)
 
 func (r *FakeUserRepo) Save(u entity_user.User) error {
-	if r.createErr != nil {
-		return r.createErr
+	if r.CreateErr != nil {
+		return r.CreateErr
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	r.created = append(r.created, u)
+	r.Created = append(r.Created, u)
 	return nil
 }
 
 func (r *FakeUserRepo) FindByEmail(email entity_user.Email) (entity_user.User, error) {
-	if r.findErr != nil {
-		return entity_user.User{}, r.findErr
+	if r.FindErr != nil {
+		return entity_user.User{}, r.FindErr
 	}
 
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	for _, u := range r.created {
+	for _, u := range r.Created {
 		if u.Email().String() == email.String() {
 			return u, nil
 		}
@@ -45,5 +45,5 @@ func (r *FakeUserRepo) FindByEmail(email entity_user.Email) (entity_user.User, e
 func (r *FakeUserRepo) Seed(users ...entity_user.User) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.created = append(r.created, users...)
+	r.Created = append(r.Created, users...)
 }

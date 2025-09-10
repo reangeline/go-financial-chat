@@ -1,15 +1,8 @@
 # Variáveis (fáceis de ajustar)
 TEST_DIR=./test/unit/...
-FUZZ_TEST_DIR=./test/unit/domain/entity/...
+FUZZ_TEST_DIR=./test/unit/internal/domain/entity/...
 
-
-
-
-# --------------------------------------------------------
-# Targets principais
-# --------------------------------------------------------
-
-tests: 
+tests: clean
 	@echo "==> Running all unit tests"
 	go test $(TEST_DIR) -race
 

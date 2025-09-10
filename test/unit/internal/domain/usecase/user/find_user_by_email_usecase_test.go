@@ -1,4 +1,4 @@
-package user_usecase_test
+package usecase_test
 
 import (
 	"errors"
@@ -8,6 +8,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	entity_user "github.com/reangeline/go-financial-chat/internal/domain/entity/user"
 	usecase "github.com/reangeline/go-financial-chat/internal/domain/usecase/user"
+	mock "github.com/reangeline/go-financial-chat/test/unit/internal/domain/usecase/mocks"
 )
 
 func TestFindUserByEmailUseCase_Execute(t *testing.T) {
@@ -30,13 +31,13 @@ func TestFindUserByEmailUseCase_Execute(t *testing.T) {
 	}{
 		{
 			nameTest: "ok_found",
-			seed:     []entity_user.User{mustUser(entity_user.NewUser("U-1", "Renato", "reangeline@example.com", "h", baseTime))},
+			seed:     []entity_user.User{mock.MustUser(entity_user.NewUser("U-1", "Renato", "reangeline@example.com", "h", baseTime))},
 			in:       input{email: "  reangeline@Example.com  "},
 			wantID:   "U-1",
 		},
 		{
 			nameTest: "not_found",
-			seed:     []entity_user.User{mustUser(entity_user.NewUser("U-2", "Renato", "reangeline@example.com", "h", baseTime))},
+			seed:     []entity_user.User{mock.MustUser(entity_user.NewUser("U-2", "Renato", "reangeline@example.com", "h", baseTime))},
 			in:       input{email: "renato@example.com"},
 		},
 		{
@@ -51,12 +52,12 @@ func TestFindUserByEmailUseCase_Execute(t *testing.T) {
 		tc := tc
 		t.Run(tc.nameTest, func(t *testing.T) {
 			t.Parallel()
-			repo := &FakeUserRepo{createErr: tc.repoErr}
+			repo := &mock.FakeUserRepo{CreateErr: tc.repoErr}
 
 			for _, u := range tc.seed {
 				repo.Seed(u)
 			}
-			repo.findErr = tc.repoErr
+			repo.FindErr = tc.repoErr
 
 			uc := usecase.NewFindUserByEmailUseCase(repo)
 
