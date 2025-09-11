@@ -27,13 +27,9 @@ func NewLoginUserUseCase(
 	}
 }
 
-func (uc *LoginUserUseCase) Execute(email, plainPassword string) (entity_user.User, error) {
-	validEmail, err := entity_user.ValidEmail(email)
-	if err != nil {
-		return entity_user.User{}, err
-	}
+func (uc *LoginUserUseCase) Execute(username, plainPassword string) (entity_user.User, error) {
 
-	u, err := uc.userRepository.FindByEmail(validEmail)
+	u, err := uc.userRepository.FindByUserName(username)
 	if err != nil {
 		return entity_user.User{}, err
 	}

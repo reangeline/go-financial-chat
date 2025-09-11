@@ -18,8 +18,8 @@ func TestCreateUserUseCase_Execute_TableDriven(t *testing.T) {
 	sentinel := errors.New("repo out")
 
 	type input struct {
-		iduser, username, email, passHash string
-		at                                time.Time
+		iduser, username, passHash string
+		at                         time.Time
 	}
 
 	tests := []struct {
@@ -32,52 +32,45 @@ func TestCreateUserUseCase_Execute_TableDriven(t *testing.T) {
 		wantCreate bool
 	}{
 		{
-			nameTest:   "ok_hasher_pass_persiste_normaliza_email",
-			in:         input{"U-1", "Alice", "  ALICE@example.com  ", "s3cret123", baseTime},
+			nameTest:   "ok_hasher_pass_persiste",
+			in:         input{"U-1", "reangeline", "s3cret123", baseTime},
 			hasher:     mock.FakeUserHasher{},
 			wantCreate: true,
 		},
 		{
 			nameTest:   "erro_hasher",
-			in:         input{"U-4", "Carol", "carol@example.com", "abc", baseTime},
+			in:         input{"U-4", "reangeline", "abc", baseTime},
 			hasher:     mock.FakeUserHasher{HashErr: sentinel},
 			wantErr:    sentinel,
 			wantCreate: false,
 		},
 		{
 			nameTest:   "ok_create_user_and_persisted",
-			in:         input{"U-1", "Renato", "  REANGELINE@Example.com  ", "hash123", baseTime},
+			in:         input{"U-1", "reangeline", "hash123", baseTime},
 			wantErr:    nil,
 			wantCreate: true,
 		},
 		{
-			nameTest: "duplicated_email",
+			nameTest: "duplicated_username",
 			seed: []entity_user.User{
-				mock.MustUser(entity_user.NewUser("U-0", "Old", "reangeline@example.com", "h", baseTime)),
+				mock.MustUser(entity_user.NewUser("U-0", "reangeline", "h", baseTime)),
 			},
 			hasher:  mock.FakeUserHasher{},
-			in:      input{"U-2", "Renato2", "reangeline@EXAMPLE.COM", "h456", baseTime},
-			wantErr: usecase.ErrEmailAlreadyInUse,
-		},
-		{
-			nameTest:   "error_validation_email_invalid",
-			hasher:     mock.FakeUserHasher{},
-			in:         input{"U-2", "Renato", "invalid-email", "h", baseTime},
-			wantErr:    entity_user.ErrInvalidEmail,
-			wantCreate: false,
+			in:      input{"U-2", "reangeline", "h456", baseTime},
+			wantErr: usecase.ErrUserNameAlreadyInUse,
 		},
 		{
 			nameTest:   "error_of_repository_propagated",
 			repoErr:    sentinel,
 			hasher:     mock.FakeUserHasher{},
-			in:         input{"U-3", "Renato", "reangeline@example.com", "h", baseTime},
+			in:         input{"U-3", "reangeline", "h", baseTime},
 			wantErr:    sentinel,
 			wantCreate: false,
 		},
 		{
 			nameTest:   "erro_created_at_zero",
 			hasher:     mock.FakeUserHasher{},
-			in:         input{"U-4", "Renato", "reangeline@example.com", "h", time.Time{}},
+			in:         input{"U-4", "reangeline", "h", time.Time{}},
 			wantErr:    entity_user.ErrCreatedAtZero,
 			wantCreate: false,
 		},
@@ -98,17 +91,17 @@ func TestCreateUserUseCase_Execute_TableDriven(t *testing.T) {
 			repo.CreateErr = tc.repoErr
 			uc := usecase.NewCreateUserUseCase(repo, &tc.hasher)
 
-			u, err := uc.Execute(tc.in.iduser, tc.in.username, tc.in.email, tc.in.passHash, tc.in.at)
+			u, err := uc.Execute(tc.in.iduser, tc.in.username, tc.in.passHash, tc.in.at)
 
 			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("error mismatch: want %T %v, got %T %v", tc.wantErr, tc.wantErr, err, err)
 			}
 
 			if tc.wantErr != nil {
-				if tc.wantErr == usecase.ErrEmailAlreadyInUse || tc.wantErr == entity_user.ErrInvalidEmail {
-					if mock.CountByEmail(repo, entity_user.NormalizeEmail(tc.in.email)) != len(tc.seed) {
+				if tc.wantErr == usecase.ErrUserNameAlreadyInUse {
+					if mock.CountByUserName(repo, tc.in.username) != len(tc.seed) {
 						t.Fatalf("should not create on error; seed=%d created=%d",
-							len(tc.seed), mock.CountByEmail(repo, entity_user.NormalizeEmail(tc.in.email)))
+							len(tc.seed), mock.CountByUserName(repo, tc.in.username))
 					}
 				}
 				return
@@ -141,11 +134,6 @@ func TestCreateUserUseCase_Execute_TableDriven(t *testing.T) {
 				t.Fatalf("UserName diff (-want +got):\n%s", diff)
 			}
 
-			wantEmail := entity_user.NormalizeEmail(tc.in.email)
-			if diff := cmp.Diff(wantEmail, u.Email().String()); diff != "" {
-				t.Fatalf("Email diff (-want +got):\n%s", diff)
-			}
-
 			if !u.CreatedAt().Equal(tc.in.at.UTC()) {
 				t.Fatalf("CreatedAt mismatch: want %v got %v", tc.in.at.UTC(), u.CreatedAt())
 			}
@@ -153,9 +141,6 @@ func TestCreateUserUseCase_Execute_TableDriven(t *testing.T) {
 			saved := mock.Last(repo)
 			if diff := cmp.Diff(u.IDUser(), saved.IDUser()); diff != "" {
 				t.Fatalf("Saved.IDUser diff (-want +got):\n%s", diff)
-			}
-			if diff := cmp.Diff(u.Email().String(), saved.Email().String()); diff != "" {
-				t.Fatalf("Saved.Email diff (-want +got):\n%s", diff)
 			}
 
 			if diff := cmp.Diff(u.PassHash(), saved.PassHash()); diff != "" {

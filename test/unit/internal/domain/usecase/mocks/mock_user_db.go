@@ -27,15 +27,15 @@ func (r *FakeUserRepo) Save(u entity_user.User) error {
 	return nil
 }
 
-func (r *FakeUserRepo) FindByEmail(email entity_user.Email) (entity_user.User, error) {
+func (r *FakeUserRepo) FindByUserName(userName string) (entity_user.User, error) {
 	if r.FindErr != nil {
 		return entity_user.User{}, r.FindErr
 	}
-
 	r.mu.RLock()
 	defer r.mu.RUnlock()
+
 	for _, u := range r.Created {
-		if u.Email().String() == email.String() {
+		if u.UserName() == userName {
 			return u, nil
 		}
 	}

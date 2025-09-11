@@ -20,50 +20,44 @@ func TestLoginUserUseCase_Execute(t *testing.T) {
 	sentinel := errors.New("repo out")
 
 	tests := []struct {
-		name    string
-		seed    []entity_user.User
-		repoErr error
-		email   string
-		plain   string
-		wantID  string
-		wantErr error
+		name     string
+		seed     []entity_user.User
+		repoErr  error
+		username string
+		plain    string
+		wantID   string
+		wantErr  error
 	}{
 		{
 			name: "ok_login",
 			seed: []entity_user.User{
-				mock.MustUser(entity_user.NewUser("U-1", "Alice", "alice@example.com", "HASH(s3cret123)", baseTime)),
+				mock.MustUser(entity_user.NewUser("U-1", "reangeline", "HASH(s3cret123)", baseTime)),
 			},
-			email:  "  ALICE@EXAMPLE.COM ",
-			plain:  "s3cret123",
-			wantID: "U-1",
+			username: "reangeline",
+			plain:    "s3cret123",
+			wantID:   "U-1",
 		},
 		{
 			name: "wrong_password",
 			seed: []entity_user.User{
-				mock.MustUser(entity_user.NewUser("U-2", "Bob", "bob@example.com", "HASH(correct)", baseTime)),
+				mock.MustUser(entity_user.NewUser("U-2", "reangeline", "HASH(correct)", baseTime)),
 			},
-			email:   "bob@example.com",
-			plain:   "wrong",
-			wantErr: usecase.ErrInvalidCredentials,
+			username: "reangeline",
+			plain:    "wrong",
+			wantErr:  usecase.ErrInvalidCredentials,
 		},
 		{
-			name:    "user_not_found",
-			email:   "ghost@example.com",
-			plain:   "any",
-			wantErr: usecase.ErrInvalidCredentials,
+			name:     "user_not_found",
+			username: "reangeline",
+			plain:    "any",
+			wantErr:  usecase.ErrInvalidCredentials,
 		},
 		{
-			name:    "invalid_email",
-			email:   "bad-email",
-			plain:   "any",
-			wantErr: entity_user.ErrInvalidEmail,
-		},
-		{
-			name:    "repo_error",
-			repoErr: sentinel,
-			email:   "carol@example.com",
-			plain:   "x",
-			wantErr: sentinel,
+			name:     "repo_error",
+			repoErr:  sentinel,
+			username: "reangeline",
+			plain:    "x",
+			wantErr:  sentinel,
 		},
 	}
 
@@ -80,7 +74,7 @@ func TestLoginUserUseCase_Execute(t *testing.T) {
 			hasher := &mock.FakeUserHasher{}
 			uc := usecase.NewLoginUserUseCase(repo, hasher)
 
-			got, err := uc.Execute(tc.email, tc.plain)
+			got, err := uc.Execute(tc.username, tc.plain)
 
 			// Verifica erro primeiro
 			if !errors.Is(err, tc.wantErr) {
@@ -95,11 +89,7 @@ func TestLoginUserUseCase_Execute(t *testing.T) {
 			if diff := cmp.Diff(tc.wantID, got.IDUser()); diff != "" {
 				t.Fatalf("IDUser diff (-want +got):\n%s", diff)
 			}
-			// Email deve estar normalizado
-			wantEmail := entity_user.NormalizeEmail(tc.email)
-			if diff := cmp.Diff(wantEmail, got.Email().String()); diff != "" {
-				t.Fatalf("Email diff (-want +got):\n%s", diff)
-			}
+
 			// Sanidade: Compare deve aceitar a senha em plain com o hash salvo
 			if err := hasher.Compare(tc.plain, got.PassHash()); err != nil {
 				t.Fatalf("Compare falhou com hash salvo: %v", err)

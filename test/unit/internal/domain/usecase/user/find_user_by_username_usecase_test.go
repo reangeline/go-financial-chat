@@ -11,14 +11,14 @@ import (
 	mock "github.com/reangeline/go-financial-chat/test/unit/internal/domain/usecase/mocks"
 )
 
-func TestFindUserByEmailUseCase_Execute(t *testing.T) {
+func TestFindUserByUserNameUseCase_Execute(t *testing.T) {
 	t.Parallel()
 
 	baseTime := time.Unix(1_700_000_000, 0).UTC()
 	sentinel := errors.New("repo out")
 
 	type input struct {
-		email string
+		username string
 	}
 
 	tests := []struct {
@@ -31,19 +31,19 @@ func TestFindUserByEmailUseCase_Execute(t *testing.T) {
 	}{
 		{
 			nameTest: "ok_found",
-			seed:     []entity_user.User{mock.MustUser(entity_user.NewUser("U-1", "Renato", "reangeline@example.com", "h", baseTime))},
-			in:       input{email: "  reangeline@Example.com  "},
+			seed:     []entity_user.User{mock.MustUser(entity_user.NewUser("U-1", "reangeline", "h", baseTime))},
+			in:       input{username: "reangeline"},
 			wantID:   "U-1",
 		},
 		{
 			nameTest: "not_found",
-			seed:     []entity_user.User{mock.MustUser(entity_user.NewUser("U-2", "Renato", "reangeline@example.com", "h", baseTime))},
-			in:       input{email: "renato@example.com"},
+			seed:     []entity_user.User{mock.MustUser(entity_user.NewUser("U-2", "reangeline", "h", baseTime))},
+			in:       input{username: "reangeline2"},
 		},
 		{
 			nameTest: "erro_repo_propagado",
 			repoErr:  sentinel,
-			in:       input{email: "reangeline@example.com"},
+			in:       input{username: "reangeline"},
 			wantErr:  sentinel,
 		},
 	}
@@ -59,9 +59,9 @@ func TestFindUserByEmailUseCase_Execute(t *testing.T) {
 			}
 			repo.FindErr = tc.repoErr
 
-			uc := usecase.NewFindUserByEmailUseCase(repo)
+			uc := usecase.NewFindUserByUserNameUseCase(repo)
 
-			got, err := uc.Execute(tc.in.email)
+			got, err := uc.Execute(tc.in.username)
 
 			if (tc.wantErr == nil && err != nil) || (tc.wantErr != nil && err != tc.wantErr) {
 				t.Fatalf("erro inesperado: want=%v got=%v", tc.wantErr, err)
@@ -72,12 +72,14 @@ func TestFindUserByEmailUseCase_Execute(t *testing.T) {
 			}
 
 			if tc.wantID != "" {
+
 				if diff := cmp.Diff(tc.wantID, got.IDUser()); diff != "" {
 					t.Fatalf("ID diff (-want +got):\n%s", diff)
 				}
-				wantEmail := entity_user.NormalizeEmail(tc.in.email)
-				if diff := cmp.Diff(wantEmail, got.Email().String()); diff != "" {
-					t.Fatalf("Email diff (-want +got):\n%s", diff)
+
+				wantEmail := tc.in.username
+				if diff := cmp.Diff(wantEmail, got.UserName()); diff != "" {
+					t.Fatalf("UserName diff (-want +got):\n%s", diff)
 				}
 			} else {
 				if got.IDUser() != "" {

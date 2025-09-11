@@ -6,5 +6,5 @@ import (
 
 type UserRepositoryInterface interface {
 	Save(entity_user.User) error
-	FindByEmail(email entity_user.Email) (entity_user.User, error)
+	FindByUserName(userName string) (entity_user.User, error)
 }

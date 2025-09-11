@@ -6,8 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/go-cmp/cmp"
-
 	auth_contract "github.com/reangeline/go-financial-chat/internal/domain/contract/auth"
 	entity_user "github.com/reangeline/go-financial-chat/internal/domain/entity/user"
 	auth_usecase "github.com/reangeline/go-financial-chat/internal/domain/usecase/auth"
@@ -20,40 +18,34 @@ func TestAuthenticateUserUseCase_Execute(t *testing.T) {
 	baseTime := time.Unix(1_700_000_000, 0).UTC()
 
 	tests := []struct {
-		name    string
-		seed    []entity_user.User
-		email   string
-		plain   string
-		wantErr error
+		name     string
+		seed     []entity_user.User
+		username string
+		plain    string
+		wantErr  error
 	}{
 		{
 			name: "ok_auth_emits_tokens_and_creates_session",
 			seed: []entity_user.User{
-				mocks.MustUser(entity_user.NewUser("U-1", "Alice", "alice@example.com", "HASH(p@ss)", baseTime)),
+				mocks.MustUser(entity_user.NewUser("U-1", "reangeline", "HASH(p@ss)", baseTime)),
 			},
-			email: "  ALICE@EXAMPLE.COM  ",
-			plain: "p@ss",
+			username: "reangeline",
+			plain:    "p@ss",
 		},
 		{
-			name:    "invalid_email",
-			email:   "invalid",
-			plain:   "x",
-			wantErr: entity_user.ErrInvalidEmail,
-		},
-		{
-			name:    "user_not_found",
-			email:   "ghost@example.com",
-			plain:   "x",
-			wantErr: auth_usecase.ErrInvalidCredentials,
+			name:     "user_not_found",
+			username: "unknown",
+			plain:    "x",
+			wantErr:  auth_usecase.ErrInvalidCredentials,
 		},
 		{
 			name: "wrong_password",
 			seed: []entity_user.User{
-				mocks.MustUser(entity_user.NewUser("U-2", "Bob", "bob@example.com", "HASH(correct)", baseTime)),
+				mocks.MustUser(entity_user.NewUser("U-2", "reangeline", "HASH(correct)", baseTime)),
 			},
-			email:   "bob@example.com",
-			plain:   "wrong",
-			wantErr: auth_usecase.ErrInvalidCredentials,
+			username: "reangeline",
+			plain:    "wrong",
+			wantErr:  auth_usecase.ErrInvalidCredentials,
 		},
 	}
 
@@ -72,7 +64,7 @@ func TestAuthenticateUserUseCase_Execute(t *testing.T) {
 			uc.AccessTTL = 15 * time.Minute
 			uc.RefreshTTL = 24 * time.Hour
 
-			res, err := uc.Execute(tc.email, tc.plain, "UA", "127.0.0.1", baseTime)
+			res, err := uc.Execute(tc.username, tc.plain, "UA", "127.0.0.1", baseTime)
 
 			if (tc.wantErr == nil && err != nil) || (tc.wantErr != nil && !errors.Is(err, tc.wantErr)) {
 				t.Fatalf("error mismatch: want=%v got=%v", tc.wantErr, err)
@@ -99,9 +91,6 @@ func TestAuthenticateUserUseCase_Execute(t *testing.T) {
 				t.Fatalf("refresh hash mismatch: want=%s got=%s", want, sess.RefreshHash)
 			}
 
-			if diff := cmp.Diff("alice@example.com", res.User.Email().String()); strings.Contains(tc.name, "ok_") && diff != "" {
-				t.Fatalf("email normalization diff:\n%s", diff)
-			}
 		})
 	}
 }

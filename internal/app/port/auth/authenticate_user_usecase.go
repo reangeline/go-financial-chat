@@ -51,15 +51,10 @@ func NewAuthenticateUserUseCase(
 	}
 }
 
-func (uc *AuthenticateUserUseCase) Execute(email, plainPassword, userAgent, ip string, now time.Time) (AuthResult, error) {
-	// 1) Validar email
-	validEmail, err := entity_user.ValidEmail(email)
-	if err != nil {
-		return AuthResult{}, err
-	}
+func (uc *AuthenticateUserUseCase) Execute(username, plainPassword, userAgent, ip string, now time.Time) (AuthResult, error) {
 
 	// 2) Buscar usuário
-	u, err := uc.repo.FindByEmail(validEmail)
+	u, err := uc.repo.FindByUserName(username)
 	if err != nil {
 		return AuthResult{}, err
 	}

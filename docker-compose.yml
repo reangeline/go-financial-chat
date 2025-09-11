@@ -1,0 +1,30 @@
+version: "3.9"
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: financial
+      POSTGRES_PASSWORD: financial
+      POSTGRES_DB: financial
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U financial -d financial"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: postgres:16
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: financial # Add this line to pass the password
+    volumes:
+      - ./internal/infra/database/postgres/migration:/migrations
+    entrypoint: ["sh", "-c", "until pg_isready -h db -U financial; do sleep 1; done; psql -h db -U financial -d financial -f /migrations/0001_init.sql"]
+
+volumes:
+  pgdata: {}

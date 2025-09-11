@@ -19,13 +19,13 @@ func Sha256hex(s string) string {
 	return hex.EncodeToString(h[:])
 }
 
-func CountByEmail(repo *FakeUserRepo, email string) int {
+func CountByUserName(repo *FakeUserRepo, userName string) int {
 	repo.mu.RLock()
 	defer repo.mu.RUnlock()
-	norm := entity_user.NormalizeEmail(email)
+
 	cnt := 0
 	for _, u := range repo.Created {
-		if u.Email().String() == norm {
+		if u.UserName() == userName {
 			cnt++
 		}
 	}
