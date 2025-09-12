@@ -34,7 +34,7 @@ func (uc *LoginUserUseCase) Execute(username, plainPassword string) (entity_user
 		return entity_user.User{}, err
 	}
 
-	if u.IDUser() == "" {
+	if u.ID() == "" {
 		return entity_user.User{}, ErrInvalidCredentials
 	}
 

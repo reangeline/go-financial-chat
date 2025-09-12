@@ -6,6 +6,6 @@ type CreateUserInputDTO struct {
 }
 
 type CreateUserOutputDTO struct {
-	IDUser   string `json:"id_user"`
+	ID       string `json:"id"`
 	UserName string `json:"user_name"`
 }

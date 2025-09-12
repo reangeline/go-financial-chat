@@ -6,7 +6,7 @@ import (
 
 	_ "github.com/lib/pq"
 	configs "github.com/reangeline/go-financial-chat/config"
-	"github.com/reangeline/go-financial-chat/internal/infra/http"
+	"github.com/reangeline/go-financial-chat/internal/transport/http"
 )
 
 func main() {

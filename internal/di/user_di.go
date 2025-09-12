@@ -3,10 +3,10 @@ package di
 import (
 	"database/sql"
 
-	user_usecase "github.com/reangeline/go-financial-chat/internal/domain/usecase/user"
-	user_repository "github.com/reangeline/go-financial-chat/internal/infra/database/postgres/repository"
-	"github.com/reangeline/go-financial-chat/internal/infra/http/handler"
-	hasher_bcrypt "github.com/reangeline/go-financial-chat/internal/infra/provider/security"
+	user_usecase "github.com/reangeline/go-financial-chat/internal/app/usecase/user"
+	user_repository "github.com/reangeline/go-financial-chat/internal/infra/repository/postgres"
+	hasher_bcrypt "github.com/reangeline/go-financial-chat/internal/infra/security/bcrypt"
+	handler "github.com/reangeline/go-financial-chat/internal/transport/http/handlers"
 	"golang.org/x/crypto/bcrypt"
 )
 

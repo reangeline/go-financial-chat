@@ -33,7 +33,7 @@ func (uc *CreateUserUseCase) Execute(username, passaword string) (entity_user.Us
 		return entity_user.User{}, err
 	}
 
-	if isExist, _ := uc.userRepository.FindByUserName(user.UserName()); isExist.IDUser() != "" {
+	if isExist, _ := uc.userRepository.FindByUserName(user.UserName()); isExist.ID() != "" {
 		return entity_user.User{}, ErrUserNameAlreadyInUse
 	}
 
