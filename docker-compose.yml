@@ -21,10 +21,23 @@ services:
       db:
         condition: service_healthy
     environment:
-      PGPASSWORD: financial # Add this line to pass the password
+      PGPASSWORD: financial
     volumes:
-      - ./internal/infra/repository/postgres/migration:/migrations
+      - ./internal/infra/repository/postgres/migrations:/migrations
     entrypoint: ["sh", "-c", "until pg_isready -h db -U financial; do sleep 1; done; psql -h db -U financial -d financial -f /migrations/0001_init.sql"]
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "financial"]
+    ports: ["6379:6379"]        # opcional expor na máquina host
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "financial", "PING"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
 volumes:
   pgdata: {}
+  redisdata: {}

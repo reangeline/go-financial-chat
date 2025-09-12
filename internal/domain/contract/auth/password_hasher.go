@@ -1,4 +1,4 @@
-package contract_security
+package contract_auth
 
 type PasswordHasher interface {
 	Hash(plain string) (string, error)

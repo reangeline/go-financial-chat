@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -36,7 +37,6 @@ func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Limita o tamanho do corpo (1MB é mais que suficiente)
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	defer r.Body.Close()
 
@@ -48,7 +48,6 @@ func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Validação mínima (o UC segue com validações de negócio)
 	if strings.TrimSpace(input.UserName) == "" || strings.TrimSpace(input.Password) == "" {
 		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "username e password são obrigatórios"})
 		return
@@ -56,6 +55,7 @@ func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 
 	u, err := h.createUserUseCase.Execute(input.UserName, input.Password)
 	if err != nil {
+		fmt.Println(err)
 		// TODO: se você tiver sentinelas (ex.: ErrUserNameAlreadyInUse), mapeie para 409 aqui.
 		// if errors.Is(err, user_usecase.ErrUserNameAlreadyInUse) { writeJSON(w, http.StatusConflict, errorResponse{Error: "username já em uso"}); return }
 		writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "erro ao criar usuário"})
@@ -85,6 +85,7 @@ func (h *UserHandler) FindByUserName(w http.ResponseWriter, r *http.Request) {
 
 	u, err := h.findUserByUserNameUseCase.Execute(userName)
 	if err != nil {
+		fmt.Println(err)
 		// TODO: se houver ErrNotFound no UC/repo, mapeie para 404 aqui:
 		// if errors.Is(err, userrepo.ErrNotFound) { writeJSON(w, http.StatusNotFound, errorResponse{Error: "não encontrado"}); return }
 		writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "erro ao buscar usuário"})

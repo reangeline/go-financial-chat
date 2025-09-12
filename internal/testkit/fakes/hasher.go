@@ -3,7 +3,7 @@ package mocks
 import (
 	"errors"
 
-	contract_security_interface "github.com/reangeline/go-financial-chat/internal/domain/contract/security"
+	contract_auth_interface "github.com/reangeline/go-financial-chat/internal/domain/contract/auth"
 )
 
 type FakeUserHasher struct {
@@ -11,7 +11,7 @@ type FakeUserHasher struct {
 	CmpErr  error
 }
 
-var _ contract_security_interface.PasswordHasher = (*FakeUserHasher)(nil)
+var _ contract_auth_interface.PasswordHasher = (*FakeUserHasher)(nil)
 
 func (f *FakeUserHasher) Hash(pass string) (string, error) {
 	if f.HashErr != nil {

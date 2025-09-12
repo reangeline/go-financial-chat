@@ -4,9 +4,9 @@ import (
 	"database/sql"
 
 	user_usecase "github.com/reangeline/go-financial-chat/internal/app/usecase/user"
+	hasher_bcrypt "github.com/reangeline/go-financial-chat/internal/infra/auth/bcrypt"
 	user_repository "github.com/reangeline/go-financial-chat/internal/infra/repository/postgres"
-	hasher_bcrypt "github.com/reangeline/go-financial-chat/internal/infra/security/bcrypt"
-	handler "github.com/reangeline/go-financial-chat/internal/transport/http/handlers"
+	handler "github.com/reangeline/go-financial-chat/internal/transport/http/handlers/users"
 	"golang.org/x/crypto/bcrypt"
 )
 

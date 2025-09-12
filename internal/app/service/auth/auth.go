@@ -1,36 +1,24 @@
-package auth_usecase
+package auth
 
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"time"
+
+	dto "github.com/reangeline/go-financial-chat/internal/app/dto"
 
 	contract_auth "github.com/reangeline/go-financial-chat/internal/domain/contract/auth"
 	contract_repo "github.com/reangeline/go-financial-chat/internal/domain/contract/repository/user"
-	contract_sec "github.com/reangeline/go-financial-chat/internal/domain/contract/security"
-	entity_user "github.com/reangeline/go-financial-chat/internal/domain/entity/user"
 
 	"github.com/google/uuid"
 )
 
-var (
-	ErrInvalidCredentials = errors.New("invalid credentials")
-)
+type Clock interface{ Now() time.Time }
+type IDGenerator interface{ NewID() string }
 
-// Resultado da autenticação
-type AuthResult struct {
-	User             entity_user.User
-	AccessToken      string
-	AccessExpiresAt  time.Time
-	RefreshToken     string // raw, entregue ao cliente (não persista)
-	RefreshExpiresAt time.Time
-	SessionID        string
-}
-
-type AuthenticateUserUseCase struct {
+type AuthenticateService struct {
 	repo     contract_repo.UserRepositoryInterface
-	hasher   contract_sec.PasswordHasher
+	hasher   contract_auth.PasswordHasher
 	tokens   contract_auth.TokenManager
 	sessions contract_auth.SessionStore
 
@@ -38,35 +26,35 @@ type AuthenticateUserUseCase struct {
 	RefreshTTL time.Duration
 }
 
-func NewAuthenticateUserUseCase(
+func NewAuthenticateService(
 	repo contract_repo.UserRepositoryInterface,
-	hasher contract_sec.PasswordHasher,
+	hasher contract_auth.PasswordHasher,
 	tokens contract_auth.TokenManager,
 	sessions contract_auth.SessionStore,
-) *AuthenticateUserUseCase {
-	return &AuthenticateUserUseCase{
+) *AuthenticateService {
+	return &AuthenticateService{
 		repo: repo, hasher: hasher, tokens: tokens, sessions: sessions,
 		AccessTTL:  15 * time.Minute,
 		RefreshTTL: 7 * 24 * time.Hour,
 	}
 }
 
-func (uc *AuthenticateUserUseCase) Execute(username, plainPassword, userAgent, ip string, now time.Time) (AuthResult, error) {
+func (uc *AuthenticateService) Login(username, plainPassword, userAgent, ip string, now time.Time) (dto.LoginOutputDTO, error) {
 
 	// 2) Buscar usuário
 	u, err := uc.repo.FindByUserName(username)
 	if err != nil {
-		return AuthResult{}, err
+		return dto.LoginOutputDTO{}, err
 	}
 	if u.ID() == "" {
 		// (opcional) dummy compare para equalizar timing
 		_ = uc.hasher.Compare("x", "$2a$10$abcdefghijklmnopqrstuv") // hash dummy se usar bcrypt
-		return AuthResult{}, ErrInvalidCredentials
+		return dto.LoginOutputDTO{}, contract_auth.ErrInvalidCredentials
 	}
 
 	// 3) Validar senha
 	if err := uc.hasher.Compare(plainPassword, u.PassHash()); err != nil {
-		return AuthResult{}, ErrInvalidCredentials
+		return dto.LoginOutputDTO{}, contract_auth.ErrInvalidCredentials
 	}
 
 	// 4) Criar sessão
@@ -75,12 +63,12 @@ func (uc *AuthenticateUserUseCase) Execute(username, plainPassword, userAgent, i
 	// 5) Emitir tokens
 	access, accessExp, err := uc.tokens.IssueAccessToken(u.ID(), sid, uc.AccessTTL, nil)
 	if err != nil {
-		return AuthResult{}, err
+		return dto.LoginOutputDTO{}, err
 	}
 
 	refresh, refreshExp, err := uc.tokens.IssueRefreshToken(u.ID(), sid, uc.RefreshTTL, nil)
 	if err != nil {
-		return AuthResult{}, err
+		return dto.LoginOutputDTO{}, err
 	}
 
 	// 6) Persistir sessão com hash do refresh
@@ -96,11 +84,11 @@ func (uc *AuthenticateUserUseCase) Execute(username, plainPassword, userAgent, i
 		IP:          ip,
 	}
 	if err := uc.sessions.Create(sess); err != nil {
-		return AuthResult{}, err
+		return dto.LoginOutputDTO{}, err
 	}
 
-	return AuthResult{
-		User:             u,
+	return dto.LoginOutputDTO{
+		UserName:         u.UserName(),
 		AccessToken:      access,
 		AccessExpiresAt:  accessExp,
 		RefreshToken:     refresh,

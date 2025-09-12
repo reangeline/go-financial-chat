@@ -3,6 +3,8 @@ package config
 import (
 	"os"
 	"strings"
+
+	"github.com/joho/godotenv"
 )
 
 func getenv(key, def string) string {
@@ -26,9 +28,16 @@ type Config struct {
 	DBUser     string
 	DBPassword string
 	DBName     string
+
+	RedisAddr     string
+	RedisPassword string
+	RedisDB       string
 }
 
 func Load() Config {
+
+	_ = godotenv.Load()
+
 	return Config{
 		HttpAddr:   getenv("HTTP_ADDR", "8080"),
 		DBHost:     getenv("DB_HOST", "localhost"),
@@ -36,5 +45,9 @@ func Load() Config {
 		DBUser:     getenv("DB_USER", "app"),
 		DBPassword: getenv("DB_PASSWORD", ""),
 		DBName:     getenv("DB_NAME", "postgres"),
+
+		RedisAddr:     getenv("REDIS_ADDR", "localhost:6379"),
+		RedisPassword: getenv("REDIS_PASSWORD", ""),
+		RedisDB:       getenv("REDIS_DB", "0"),
 	}
 }

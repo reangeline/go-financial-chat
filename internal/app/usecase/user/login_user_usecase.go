@@ -3,8 +3,8 @@ package user_usecase
 import (
 	"errors"
 
+	contract_auth "github.com/reangeline/go-financial-chat/internal/domain/contract/auth"
 	contract_repository "github.com/reangeline/go-financial-chat/internal/domain/contract/repository/user"
-	contract_security "github.com/reangeline/go-financial-chat/internal/domain/contract/security"
 	entity_user "github.com/reangeline/go-financial-chat/internal/domain/entity/user"
 )
 
@@ -14,12 +14,12 @@ var (
 
 type LoginUserUseCase struct {
 	userRepository contract_repository.UserRepositoryInterface
-	hasher         contract_security.PasswordHasher
+	hasher         contract_auth.PasswordHasher
 }
 
 func NewLoginUserUseCase(
 	userRepository contract_repository.UserRepositoryInterface,
-	hasher contract_security.PasswordHasher,
+	hasher contract_auth.PasswordHasher,
 ) *LoginUserUseCase {
 	return &LoginUserUseCase{
 		userRepository: userRepository,

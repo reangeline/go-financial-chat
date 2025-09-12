@@ -24,6 +24,7 @@ func NewFindUserByUserNameUseCase(userRepository contract_repository.UserReposit
 func (uc *FindUserByUserNameUseCase) Execute(email string) (entity_user.User, error) {
 
 	user, err := uc.userRepository.FindByUserName(email)
+
 	if err != nil {
 		return entity_user.User{}, err
 	}

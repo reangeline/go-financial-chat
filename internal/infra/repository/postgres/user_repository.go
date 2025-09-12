@@ -24,7 +24,7 @@ func NewUserRepository(dbConn *sql.DB) *UserRepository {
 }
 
 func (r *UserRepository) Save(user entity_user.User) error {
-	query := `INSERT INTO users (id, user_name, pass_hash) VALUES ($1, $2, $3)`
+	query := `INSERT INTO users (id, username, pass_hash) VALUES ($1, $2, $3)`
 	_, err := r.dbConn.Exec(query, user.ID(), user.UserName(), user.PassHash())
 
 	if err != nil {
@@ -36,7 +36,7 @@ func (r *UserRepository) Save(user entity_user.User) error {
 }
 
 func (r *UserRepository) FindByUserName(userName string) (entity_user.User, error) {
-	query := `SELECT id, user_name, pass_hash, created_at FROM users WHERE user_name = $1`
+	query := `SELECT id, username, pass_hash, created_at FROM users WHERE username = $1`
 
 	row := r.dbConn.QueryRow(query, userName)
 
@@ -53,7 +53,13 @@ func (r *UserRepository) FindByUserName(userName string) (entity_user.User, erro
 		return entity_user.User{}, err
 	}
 
+	user, err := entity_user.NewUser(username, passHash)
+	if err != nil {
+		return entity_user.User{}, err
+	}
+
 	user.SetID(id)
 	user.SetCreatedAt(createdAt)
+
 	return user, nil
 }
