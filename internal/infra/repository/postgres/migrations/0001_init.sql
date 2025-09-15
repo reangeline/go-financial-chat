@@ -6,18 +6,19 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 CREATE TABLE IF NOT EXISTS rooms (
-    id_room SERIAL PRIMARY KEY,
-    name TEXT UNIQUE NOT NULL
+    id TEXT PRIMARY KEY,
+    name TEXT UNIQUE NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-INSERT INTO rooms (name)
-VALUES ('general') ON CONFLICT (name) DO NOTHING;
+INSERT INTO rooms (id, name)
+VALUES ('c6693796-4af1-46e2-acc8-3beb78530e09', 'general') ON CONFLICT (name) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS messages (
-    id_message SERIAL PRIMARY KEY,
-    room_id INT NOT NULL REFERENCES rooms(id_room),
+    id TEXT PRIMARY KEY,
+    room_id TEXT NOT NULL REFERENCES rooms(id),
     author_id TEXT NULL REFERENCES users(id),
-    author_name TEXT NOT NULL,
+    author_name TEXT NULL, 
     text TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

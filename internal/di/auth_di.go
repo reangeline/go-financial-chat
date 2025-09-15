@@ -12,11 +12,11 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-func InitializeAuth(db *sql.DB, rdb *redis.Client) (*handler.AuthHandlers, error) {
+func InitializeAuth(db *sql.DB, rdb *redis.Client, secretJwt string) (*handler.AuthHandlers, error) {
 
 	userRepo := user_repository.NewUserRepository(db)
 	hasherBcrypt := hasher_bcrypt.NewBcryptHasher(bcrypt.DefaultCost)
-	tokenManager := auth_service.NewTokenManager("your-secret-key")
+	tokenManager := auth_service.NewTokenManager(secretJwt)
 
 	sessionStore := session_store.NewRedisSessionStore(rdb) // Passe a instância do Redis aqui
 

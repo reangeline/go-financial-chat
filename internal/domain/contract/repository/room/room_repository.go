@@ -1,12 +1,17 @@
-package chat
+package contract_repository
 
 import (
-	"context"
-
-	entity "github.com/reangeline/go-financial-chat/internal/domain/entity/room"
+	entity_room "github.com/reangeline/go-financial-chat/internal/domain/entity/room"
 )
 
-type RoomRepository interface {
-	Get(ctx context.Context, chatID string) (entity.Room, error)
-	IsMember(ctx context.Context, chatID, userID string) (bool, error)
+var ErrRoomNotFound = errRoomNotFound("room not found")
+
+type errRoomNotFound string
+
+func (e errRoomNotFound) Error() string { return string(e) }
+
+type RoomRepositoryInterface interface {
+	Save(entity_room.Room) error
+	FindByName(name string) (entity_room.Room, error)
+	FindByID(id string) (entity_room.Room, error)
 }

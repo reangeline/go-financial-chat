@@ -1,54 +1,67 @@
-package message
+package entity
 
 import (
 	"errors"
+	"strings"
 	"time"
+
+	pkg_entity "github.com/reangeline/go-financial-chat/pkg/entity"
 )
 
 var (
-	ErrEmptyMessageID = errors.New("message id must not be empty")
-	ErrEmptyChatID    = errors.New("chat id must not be empty")
-	ErrEmptySenderID  = errors.New("sender id must not be empty (unless bot)")
-	ErrCreatedAtZero  = errors.New("createdAt must not be zero")
+	ErrInvalidMessageID   = errors.New("invalid message id")
+	ErrInvalidMessageText = errors.New("invalid message text")
+	ErrInvalidAuthorID    = errors.New("invalid author id")
+	ErrCreatedAtNil       = errors.New("created_at is nil")
 )
 
-// Message é imutável após criação (sem edição/remoção aqui).
-// Para “mensagem do bot”, use senderIsBot=true e um senderID reservado (ex.: "BOT").
 type Message struct {
-	id          string
-	chatID      string
-	senderID    string
-	senderIsBot bool
-	content     Content
-	createdAt   time.Time
+	id        string
+	authorID  string
+	roomID    string
+	text      string
+	createdAt *time.Time
 }
 
-func NewMessage(id, chatID, senderID string, senderIsBot bool, content Content, createdAt time.Time) (Message, error) {
-	if id == "" {
-		return Message{}, ErrEmptyMessageID
+func (m *Message) SetCreatedAt(t time.Time) {
+	m.createdAt = &t
+}
+
+func (m *Message) SetID(id string) error {
+	if strings.TrimSpace(id) == "" {
+		return ErrInvalidMessageID
 	}
-	if chatID == "" {
-		return Message{}, ErrEmptyChatID
+	m.id = id
+	return nil
+}
+
+func (m Message) ID() string            { return m.id }
+func (m Message) AuthorID() string      { return m.authorID }
+func (m Message) RoomID() string        { return m.roomID }
+func (m Message) Text() string          { return m.text }
+func (m Message) CreatedAt() *time.Time { return m.createdAt }
+
+func NewMessage(authorID, roomID, text string) (Message, error) {
+	if strings.TrimSpace(authorID) == "" {
+		return Message{}, ErrInvalidAuthorID
 	}
-	if !senderIsBot && senderID == "" {
-		return Message{}, ErrEmptySenderID
+	if err := validateMessageText(text); err != nil {
+		return Message{}, err
 	}
-	if createdAt.IsZero() {
-		return Message{}, ErrCreatedAtZero
-	}
+
 	return Message{
-		id:          id,
-		chatID:      chatID,
-		senderID:    senderID,
-		senderIsBot: senderIsBot,
-		content:     content,
-		createdAt:   createdAt.UTC(),
+		id:        pkg_entity.NewID().String(),
+		authorID:  authorID,
+		roomID:    roomID,
+		text:      text,
+		createdAt: nil,
 	}, nil
 }
 
-func (m Message) ID() string           { return m.id }
-func (m Message) ChatID() string       { return m.chatID }
-func (m Message) SenderID() string     { return m.senderID }
-func (m Message) SenderIsBot() bool    { return m.senderIsBot }
-func (m Message) Content() Content     { return m.content }
-func (m Message) CreatedAt() time.Time { return m.createdAt }
+func validateMessageText(text string) error {
+	t := strings.TrimSpace(text)
+	if t == "" {
+		return ErrInvalidMessageText
+	}
+	return nil
+}

@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -42,6 +43,8 @@ func (h *AuthHandlers) Login(w http.ResponseWriter, r *http.Request) {
 	)
 
 	if err != nil {
+
+		fmt.Println("erro ao autenticar:", err)
 
 		if err == contract_auth.ErrInvalidCredentials {
 			helpers.WriteJSON(w, http.StatusUnauthorized, errorResponse{Error: "credenciais inválidas"})

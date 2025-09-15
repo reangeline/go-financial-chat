@@ -21,17 +21,17 @@ func getenv(key, def string) string {
 }
 
 type Config struct {
-	HttpAddr   string
-	AppEnv     string
-	DBHost     string
-	DBPort     string
-	DBUser     string
-	DBPassword string
-	DBName     string
-
+	HttpAddr      string
+	AppEnv        string
+	DBHost        string
+	DBPort        string
+	DBUser        string
+	DBPassword    string
+	DBName        string
 	RedisAddr     string
 	RedisPassword string
 	RedisDB       string
+	SecretJWT     string
 }
 
 func Load() Config {
@@ -49,5 +49,6 @@ func Load() Config {
 		RedisAddr:     getenv("REDIS_ADDR", "localhost:6379"),
 		RedisPassword: getenv("REDIS_PASSWORD", ""),
 		RedisDB:       getenv("REDIS_DB", "0"),
+		SecretJWT:     getenv("SECRET_JWT", "secret"),
 	}
 }

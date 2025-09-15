@@ -9,7 +9,6 @@ func InitializeLoginRoutes(handle *handler.AuthHandlers, r chi.Router) {
 
 	r.Route("/auth", func(r chi.Router) {
 		r.Post("/login", handle.Login)
-
 	})
 
 }

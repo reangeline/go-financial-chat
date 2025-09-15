@@ -11,9 +11,13 @@ import (
 func WriteJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
+
+	if v == nil {
+		return
+	}
 	enc := json.NewEncoder(w)
-	enc.SetEscapeHTML(false)
-	_ = enc.Encode(v)
+	enc.SetEscapeHTML(true)
+	_ = enc.Encode(v) // não chama WriteHeader de novo
 }
 
 func ParseJSONErr(err error) string {

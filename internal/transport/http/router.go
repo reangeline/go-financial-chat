@@ -16,47 +16,67 @@ import (
 	"github.com/reangeline/go-financial-chat/internal/di"
 	"github.com/reangeline/go-financial-chat/internal/transport/http/docs"
 	route "github.com/reangeline/go-financial-chat/internal/transport/http/routes"
+
+	// Upgrader/Hub concretos (troque para gorilla se preferir)
+	infra_realtime "github.com/reangeline/go-financial-chat/internal/infra/realtime"
 	"github.com/redis/go-redis/v9"
 )
 
 func ServerHttp(db *sql.DB, rdb *redis.Client, config config.Config) {
-
 	router := chi.NewRouter()
 
+	// --- OpenAPI / Docs ---
 	loader := &openapi3.Loader{IsExternalRefsAllowed: true}
-	doc, err := loader.LoadFromData(docs.OpenAPI) // docs.OpenAPI é o []byte do //go:embed
+	doc, err := loader.LoadFromData(docs.OpenAPI)
 	if err != nil {
 		log.Fatalf("failed to load openapi spec: %v", err)
 	}
 	if err := doc.Validate(context.Background()); err != nil {
 		log.Fatalf("invalid openapi spec: %v", err)
 	}
+	router.Get("/openapi.yaml", docs.ServeYAML)
+	router.Get("/docs/*", httpSwagger.Handler(httpSwagger.URL("/openapi.yaml")))
 
-	// Docs em runtime
-	router.Get("/openapi.yaml", docs.ServeYAML)                                  // serve o YAML embutido
-	router.Get("/docs/*", httpSwagger.Handler(httpSwagger.URL("/openapi.yaml"))) // Swagger UI
-
+	// --- DI de Users/Auth/Messages ---
 	su, err := di.InitializeCreateUser(db)
 	if err != nil {
-		log.Fatalf("failed to initialize order controller: %v", err)
+		log.Fatalf("failed to initialize user controller: %v", err)
 	}
-
-	au, err := di.InitializeAuth(db, rdb)
+	au, err := di.InitializeAuth(db, rdb, config.SecretJWT)
 	if err != nil {
 		log.Fatalf("failed to initialize auth controller: %v", err)
 	}
 
-	route.InitializeUserRoutes(su, router)
+	// --- Hub + Upgrader (compartilhados entre WS e Messages) ---
+	hub := infra_realtime.NewInMemoryHub()
+	// Se quiser WS real no browser, use o Nhooyr (origins permitidos do seu front):
+	upgrader := infra_realtime.NewGorillaUpgrader([]string{"*"})
 
+	// WS handler via DI
+	wsh, err := di.InitializeWS(upgrader, hub, db)
+	if err != nil {
+		log.Fatalf("failed to initialize ws: %v", err)
+	}
+
+	// Messages handler recebe o MESMO hub (para publicar após salvar)
+	mu, err := di.InitializeMessage(db, hub)
+	if err != nil {
+		log.Fatalf("failed to initialize message controller: %v", err)
+	}
+
+	// --- Rotas REST e WS ---
+	route.InitializeUserRoutes(su, router)
 	route.InitializeLoginRoutes(au, router)
+	route.InitializeMessageRoutes(mu, router, config.SecretJWT)
+	route.InitializeWSRoutes(wsh, router, config.SecretJWT) // GET /ws
 
 	addr := ":" + config.HttpAddr
 	log.Printf("REST:   http://localhost%s/", addr)
 	log.Printf("Docs:   http://localhost%s/docs/", addr)
 	log.Printf("Spec:   http://localhost%s/openapi.yaml", addr)
+	log.Printf("WS:     ws://localhost%s/ws?room_id=general", addr)
 
 	if err := http.ListenAndServe(addr, router); err != nil {
 		log.Fatal(fmt.Errorf("http server error: %w", err))
 	}
-
 }
