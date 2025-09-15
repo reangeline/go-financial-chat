@@ -5,6 +5,10 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+INSERT INTO users (id, username, pass_hash)
+VALUES ('bot-1', 'bot', '!')
+ON CONFLICT (id) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS rooms (
     id TEXT PRIMARY KEY,
     name TEXT UNIQUE NOT NULL,

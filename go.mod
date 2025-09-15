@@ -10,10 +10,10 @@ require (
 	github.com/gorilla/websocket v1.5.3
 	github.com/joho/godotenv v1.5.1
 	github.com/lib/pq v1.10.9
+	github.com/rabbitmq/amqp091-go v1.10.0
 	github.com/redis/go-redis/v9 v9.13.0
 	github.com/swaggo/http-swagger v1.3.4
 	golang.org/x/crypto v0.42.0
-	nhooyr.io/websocket v1.8.17
 )
 
 require (

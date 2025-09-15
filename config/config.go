@@ -21,17 +21,24 @@ func getenv(key, def string) string {
 }
 
 type Config struct {
-	HttpAddr      string
-	AppEnv        string
-	DBHost        string
-	DBPort        string
-	DBUser        string
-	DBPassword    string
-	DBName        string
-	RedisAddr     string
-	RedisPassword string
-	RedisDB       string
-	SecretJWT     string
+	HttpAddr           string
+	AppEnv             string
+	DBHost             string
+	DBPort             string
+	DBUser             string
+	DBPassword         string
+	DBName             string
+	RedisAddr          string
+	RedisPassword      string
+	RedisDB            string
+	SecretJWT          string
+	RabbitURI          string
+	RabbitExchange     string
+	RabbitExchangeKind string
+	RabbitDurable      bool
+	RabbitQueue        string
+	StooqBaseURL       string
+	BotUserID          string
 }
 
 func Load() Config {
@@ -50,5 +57,15 @@ func Load() Config {
 		RedisPassword: getenv("REDIS_PASSWORD", ""),
 		RedisDB:       getenv("REDIS_DB", "0"),
 		SecretJWT:     getenv("SECRET_JWT", "secret"),
+
+		RabbitURI:          getenv("RABBIT_URI", "amqp://guest:guest@localhost:5672/"),
+		RabbitExchange:     getenv("RABBIT_EXCHANGE", "financial-chat"),
+		RabbitExchangeKind: getenv("RABBIT_EXCHANGE_KIND", "topic"),
+		RabbitDurable:      getenv("RABBIT_DURABLE", "true") == "true",
+
+		RabbitQueue:  getenv("RABBIT_QUEUE", "bot-queue"),
+		StooqBaseURL: getenv("STOOQ_BASE_URL", "https://stooq.com/q/l/?f=sd2t2ohlcv&h&e=csv&s="),
+		BotUserID:    getenv("BOT_USER_ID", "bot-1"),
+		AppEnv:       getenv("APP_ENV", "development"), // development | production
 	}
 }

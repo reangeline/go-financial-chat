@@ -59,7 +59,7 @@ func ServerHttp(db *sql.DB, rdb *redis.Client, config config.Config) {
 	}
 
 	// Messages handler recebe o MESMO hub (para publicar após salvar)
-	mu, err := di.InitializeMessage(db, hub)
+	mu, err := di.InitializeMessage(db, hub, config)
 	if err != nil {
 		log.Fatalf("failed to initialize message controller: %v", err)
 	}
