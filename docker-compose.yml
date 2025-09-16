@@ -23,7 +23,7 @@ services:
     environment:
       PGPASSWORD: financial
     volumes:
-      - ./internal/infra/repository/postgres/migrations:/migrations
+      - ./backend-chat/internal/infra/repository/postgres/migrations:/migrations
     entrypoint: ["sh", "-c", "until pg_isready -h db -U financial; do sleep 1; done; psql -h db -U financial -d financial -f /migrations/0001_init.sql"]
 
   redis:
