@@ -1,0 +1,435 @@
+openapi: 3.0.3
+info:
+  title: Financial Chat API
+  version: "1.0.0"
+
+paths:
+  /users/save:
+    post:
+      summary: Create user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateUserResponse'
+        "400":
+          description: Bad Request
+        "409":
+          description: Conflict
+        "500":
+          description: Internal Error
+
+  /users:
+    get:
+      summary: Find user by username
+      parameters:
+        - in: query
+          name: username
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateUserResponse'
+        "400":
+          description: Bad Request
+        "404":
+          description: Not found
+
+  /auth/login:
+    post:
+      summary: Login with username and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            examples:
+              default:
+                value:
+                  username: "reangeline"
+                  password: "s3cret123"
+      responses:
+        "200":
+          description: Authenticated (temporary model)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+              examples:
+                default:
+                  value:
+                    user_id: "u_123456789"
+        "400":
+          description: Bad Request (invalid payload)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                default:
+                  value: { error: "payload inválido" }
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                default:
+                  value: { error: "credenciais inválidas" }
+        "500":
+          description: Internal Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/refresh:
+    post:
+      summary: Exchange a valid refresh token for a new access token
+      security: []  # público: usa o body com o refreshToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+            examples:
+              default:
+                value:
+                  refreshToken: "6bd0d4c2-2f2a-4a6a-9d0d-1a2b3c4d5e6f"
+      responses:
+        "200":
+          description: New access token issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefreshResponse'
+        "400":
+          description: Bad Request (invalid payload)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Invalid or expired refresh token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /messages/send:
+    post:
+      summary: Send a message to the default room
+      description: |
+        Requer header **Authorization: Bearer <accessToken>**.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+            examples:
+              default:
+                value:
+                  text: "hello world"
+      responses:
+        "201":
+          description: Created
+          headers:
+            Location:
+              description: Resource URL for the created message
+              schema:
+                type: string
+              example: /messages/8f3c2a4e-1234-5678-9abc-def012345678
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SendMessageResponse'
+              examples:
+                default:
+                  value:
+                    id: "8f3c2a4e-1234-5678-9abc-def012345678"
+                    author_id: "u_123456789"
+                    room_id: "general"
+                    text: "hello world"
+        "400":
+          description: Bad Request (invalid payload)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                default:
+                  value: { error: "texto da mensagem é obrigatório" }
+        "401":
+          description: Unauthorized (missing/invalid Bearer token)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                default:
+                  value: { error: "usuário não autenticado" }
+        "500":
+          description: Internal Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /messages/last:
+    get:
+      summary: List last messages of a room (default = general)
+      description: |
+        Requer header **Authorization: Bearer <accessToken>**.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: room_id
+          required: false
+          schema:
+            type: string
+          description: 'ID da sala (ex.: "general"). Default = "general"'
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+          description: Número máximo de mensagens a retornar (padrão 50)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListLastMessagesResponse'
+        "400":
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized (missing/invalid Bearer token)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /rooms:
+    get:
+      summary: Find room by name
+      description: |
+        Requer header **Authorization: Bearer <accessToken>**.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: roomname
+          required: true
+          schema:
+            type: string
+          description: 'Nome da sala (ex.: "general")'
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomOutput'
+              examples:
+                default:
+                  value:
+                    id: "c6693796-4af1-46e2-acc8-3beb78530e09"
+                    roomname: "general"
+        "400":
+          description: Bad Request (parâmetro ausente ou inválido)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized (missing/invalid Bearer token)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "404":
+          description: Not found (sala não encontrada)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    CreateUserRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+          format: password
+
+    CreateUserResponse:
+      type: object
+      required: [idUser, userName]
+      properties:
+        idUser:
+          type: string
+        userName:
+          type: string
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+          format: password
+
+    # Modelo de login temporário
+    LoginResponse:
+      type: object
+      required: [user_id]
+      properties:
+        user_id:
+          type: string
+          description: ID do usuário autenticado
+
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken:
+          type: string
+          description: Token de refresh válido
+
+    RefreshResponse:
+      type: object
+      required: [accessToken, accessExpiresAt]
+      properties:
+        accessToken:
+          type: string
+          description: "Novo JWT de acesso (use em Authorization: Bearer <token>)"
+        accessExpiresAt:
+          type: string
+          format: date-time
+          example: "2025-09-14T22:40:48.190042-03:00"
+
+    SendMessageRequest:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          description: Conteúdo da mensagem a ser enviada para a sala default
+
+    SendMessageResponse:
+      type: object
+      required: [id, author_id, room_id, text]
+      properties:
+        id:
+          type: string
+          description: ID da mensagem
+        author_id:
+          type: string
+          description: ID do usuário autor da mensagem
+        room_id:
+          type: string
+          description: 'ID da sala (ex.: "general")'
+        text:
+          type: string
+          description: Conteúdo da mensagem
+
+    ListLastMessagesResponse:
+      type: object
+      required: [messages]
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/MessageItem'
+
+    MessageItem:
+      type: object
+      required: [id, room_id, text]
+      properties:
+        id:
+          type: string
+        author_id:
+          type: string
+          nullable: true
+          description: ID do autor; null para mensagens do bot
+        room_id:
+          type: string
+          description: 'ID da sala (ex.: "general")'
+        text:
+          type: string
+
+    RoomOutput:
+      type: object
+      required: [id, roomname]
+      properties:
+        id:
+          type: string
+          description: ID da sala
+        roomname:
+          type: string
+          description: Nome da sala
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
