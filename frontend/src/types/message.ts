@@ -13,6 +13,7 @@ export interface Message {
   username: string
 }
 
+
 export function normalizeMessage(m: MessageWire, fallbackNow = Date.now()): Message {
   if ("id" in m) {
     return {

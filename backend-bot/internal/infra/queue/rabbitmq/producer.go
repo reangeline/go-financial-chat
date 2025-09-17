@@ -16,13 +16,11 @@ type RabbitProducer struct {
 	ch       *amqp.Channel
 	exchange string
 
-	confirms <-chan amqp.Confirmation // único listener de confirms
-	pubMu    sync.Mutex               // serialize publish + wait
-	timeout  time.Duration            // timeout padrão p/ confirm
+	confirms <-chan amqp.Confirmation
+	pubMu    sync.Mutex
+	timeout  time.Duration
 }
 
-// NewRabbitProducer abre conexão, declara o exchange e ativa publisher confirms.
-// kind: "direct" | "topic" | "fanout" | "headers"
 func NewRabbitProducer(ctx context.Context, uri, exchange, kind string, durable bool) (*RabbitProducer, error) {
 	if exchange == "" {
 		return nil, errors.New("exchange obrigatório")
@@ -44,29 +42,26 @@ func NewRabbitProducer(ctx context.Context, uri, exchange, kind string, durable 
 		return nil, fmt.Errorf("rabbitmq channel: %w", err)
 	}
 
-	// declara o exchange (idempotente)
 	if err := ch.ExchangeDeclare(
 		exchange,
 		kind,
-		durable, // durable
-		false,   // autoDelete
-		false,   // internal
-		false,   // noWait
-		nil,     // args
+		durable,
+		false,
+		false,
+		false,
+		nil,
 	); err != nil {
 		_ = ch.Close()
 		_ = conn.Close()
 		return nil, fmt.Errorf("exchange declare: %w", err)
 	}
 
-	// habilita publisher confirms UMA vez
 	if err := ch.Confirm(false); err != nil {
 		_ = ch.Close()
 		_ = conn.Close()
 		return nil, fmt.Errorf("enable confirms: %w", err)
 	}
 
-	// registra NotifyPublish UMA vez (buffer razoável)
 	confirms := ch.NotifyPublish(make(chan amqp.Confirmation, 256))
 
 	return &RabbitProducer{
@@ -74,7 +69,7 @@ func NewRabbitProducer(ctx context.Context, uri, exchange, kind string, durable 
 		ch:       ch,
 		exchange: exchange,
 		confirms: confirms,
-		timeout:  10 * time.Second, // pode ajustar depois via setter, se quiser
+		timeout:  10 * time.Second,
 	}, nil
 }
 
@@ -83,13 +78,11 @@ func (p *RabbitProducer) Publish(ctx context.Context, key string, payload []byte
 		return errors.New("producer not initialized")
 	}
 
-	// headers opcionais
 	h := amqp.Table{}
 	for k, v := range headers {
 		h[k] = v
 	}
 
-	// garante timeout mesmo se ctx não tiver deadline
 	if _, ok := ctx.Deadline(); !ok {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, p.timeout)
@@ -100,28 +93,25 @@ func (p *RabbitProducer) Publish(ctx context.Context, key string, payload []byte
 		Headers:         h,
 		ContentType:     "application/json",
 		ContentEncoding: "utf-8",
-		DeliveryMode:    amqp.Persistent, // 2 = persistente
+		DeliveryMode:    amqp.Persistent,
 		Body:            payload,
 		Timestamp:       time.Now(),
 	}
 
-	// 🔒 serialize publish + esperar o próximo confirm (ordem preservada)
 	p.pubMu.Lock()
 	defer p.pubMu.Unlock()
 
-	// Publish com contexto
 	if err := p.ch.PublishWithContext(
 		ctx,
-		p.exchange, // exchange
-		key,        // routing key
-		false,      // mandatory
-		false,      // immediate (deprecated)
+		p.exchange,
+		key,
+		false,
+		false,
 		pub,
 	); err != nil {
 		return fmt.Errorf("publish: %w", err)
 	}
 
-	// aguarda o próximo ACK/NACK do broker
 	select {
 	case c := <-p.confirms:
 		if !c.Ack {
@@ -156,5 +146,4 @@ func (p *RabbitProducer) Close(ctx context.Context) error {
 	return err2
 }
 
-// Garantia de que implementa a interface
 var _ contract_queue.Producer = (*RabbitProducer)(nil)

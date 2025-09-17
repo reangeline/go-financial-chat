@@ -8,19 +8,16 @@ import (
 )
 
 type Config struct {
-	// RabbitMQ
 	RabbitURI      string
 	RabbitExchange string
 	RabbitQueue    string
 	RabbitPrefetch int
 	RabbitDurable  bool
 
-	// Redis (idempotência)
 	RedisAddr     string
 	RedisPassword string
 	RedisDB       string
 
-	// Bot
 	BotUserID    string
 	StooqBaseURL string
 }
@@ -47,8 +44,6 @@ func Load() Config {
 		StooqBaseURL: getEnv("STOOQ_BASE_URL", "https://stooq.com/q/l/"),
 	}
 }
-
-// helpers -------------------------
 
 func getEnv(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {

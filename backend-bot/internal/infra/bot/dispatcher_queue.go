@@ -11,7 +11,7 @@ import (
 
 type QueueBotDispatcher struct {
 	producer contract_queue.Producer
-	key      string // rota/tópico (ex.: contract_job.TopicStockCommand)
+	key      string
 }
 
 func NewQueueBotDispatcher(p contract_queue.Producer, key string) contract_bot.BotDispatcher {

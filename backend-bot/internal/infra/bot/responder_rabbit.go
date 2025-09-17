@@ -42,6 +42,5 @@ func (r *RabbitResponder) Respond(ctx context.Context, roomID, botUserID, correl
 		"ticker":         ticker,
 	}
 
-	// publica SEM depender de config para a routing key → usa a const do pacote bot
 	return r.pub.Publish(ctx, BotResultRoutingKey, body, headers)
 }

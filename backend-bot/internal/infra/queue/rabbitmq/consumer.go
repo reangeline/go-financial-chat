@@ -40,21 +40,19 @@ func NewRabbitConsumer(ctx context.Context, uri, exchange, queue string, prefetc
 		return nil, fmt.Errorf("rabbitmq channel: %w", err)
 	}
 
-	// QoS (prefetch)
 	if err := ch.Qos(prefetch, 0, false); err != nil {
 		_ = ch.Close()
 		_ = conn.Close()
 		return nil, fmt.Errorf("qos: %w", err)
 	}
 
-	// Declara a queue (idempotente)
 	_, err = ch.QueueDeclare(
 		queue,
-		durable, // durable
-		false,   // autoDelete
-		false,   // exclusive
-		false,   // noWait
-		nil,     // args
+		durable,
+		false,
+		false,
+		false,
+		nil,
 	)
 	if err != nil {
 		_ = ch.Close()
@@ -72,27 +70,22 @@ func NewRabbitConsumer(ctx context.Context, uri, exchange, queue string, prefetc
 	}, nil
 }
 
-// Subscribe associa a queue à routing key e despacha entregas para o Handler.
-// Regras:
-// - Se o handler chamar d.Ack/d.Nack, o consumer não interfere.
-// - Caso contrário, o consumer decide com base em (ack, requeue, err) retornados.
 func (c *RabbitConsumer) Subscribe(ctx context.Context, key string, handler contract_queue.Handler) error {
 	if c == nil || c.ch == nil {
 		return errors.New("consumer not initialized")
 	}
 
-	// Bind queue → exchange/key
 	if err := c.ch.QueueBind(c.queue, key, c.exchange, false, nil); err != nil {
 		return fmt.Errorf("queue bind: %w", err)
 	}
 
 	deliveries, err := c.ch.Consume(
 		c.queue,
-		"",    // consumer tag
-		false, // autoAck = false
-		false, // exclusive
-		false, // noLocal (deprecated)
-		false, // noWait
+		"",
+		false,
+		false,
+		false,
+		false,
 		nil,
 	)
 	if err != nil {
@@ -109,20 +102,15 @@ func (c *RabbitConsumer) Subscribe(ctx context.Context, key string, handler cont
 				return errors.New("deliveries channel closed")
 			}
 
-			// Wrap delivery e chama handler
 			w := &rabbitDelivery{d: d}
 			ack, requeue, hErr := handler.Handle(ctx, w)
 
-			// Se o handler já Ack/Nack, não fazer nada aqui
 			if w.ackedOrNacked {
 				continue
 			}
 
-			// Política padrão quando o handler não Ack/Nack explicitamente:
 			if hErr != nil {
-				// erro → usar flag requeue do retorno; se handler não setou, requeue=true por padrão
 				if err := w.Nack(ctx, requeue || true); err != nil {
-					// última tentativa: evitar loop infinito
 					_ = w.Nack(ctx, false)
 				}
 				continue
@@ -133,7 +121,6 @@ func (c *RabbitConsumer) Subscribe(ctx context.Context, key string, handler cont
 				continue
 			}
 
-			// sem erro e sem ack explícito → por segurança, ACK
 			_ = w.Ack(ctx)
 		}
 	}
@@ -161,8 +148,6 @@ func (c *RabbitConsumer) Close(ctx context.Context) error {
 	}
 	return err2
 }
-
-// --- Delivery wrapper ---
 
 type rabbitDelivery struct {
 	d             amqp.Delivery
@@ -196,5 +181,4 @@ func (r *rabbitDelivery) Nack(ctx context.Context, requeue bool) error {
 	return r.d.Nack(false, requeue)
 }
 
-// Garante que implementa a interface
 var _ contract_queue.Delivery = (*rabbitDelivery)(nil)

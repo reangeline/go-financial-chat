@@ -14,7 +14,6 @@ import (
 type Provider struct {
 	baseURL string
 	client  *http.Client
-	// você pode adicionar retries/backoff aqui no futuro
 }
 
 func NewProvider(baseURL string, httpClient *http.Client) *Provider {
@@ -60,15 +59,12 @@ func (p *Provider) GetQuote(ticker string) (contract_quote.Quote, error) {
 		return contract_quote.Quote{}, contract_quote.ErrTransient
 	}
 
-	fmt.Println(r)
-	// Cabeçalho esperado: Symbol,Date,Time,Open,High,Low,Close,Volume
 	header := records[0]
 	row := records[1]
 	if len(header) < 8 || len(row) < 8 {
 		return contract_quote.Quote{}, contract_quote.ErrTransient
 	}
 
-	// Map simples
 	idx := func(name string) int {
 		for i, h := range header {
 			if strings.EqualFold(strings.TrimSpace(h), name) {
@@ -92,11 +88,10 @@ func (p *Provider) GetQuote(ticker string) (contract_quote.Quote, error) {
 		return contract_quote.Quote{}, contract_quote.ErrTransient
 	}
 
-	// Timestamp: stooq retorna data/hora no fuso de Warsaw; tratamos como local → UTC básico
-	date := strings.TrimSpace(row[iDate]) // yyyy-mm-dd
-	tm := strings.TrimSpace(row[iTime])   // hh:mm:ss
+	date := strings.TrimSpace(row[iDate])
+	tm := strings.TrimSpace(row[iTime])
 	tsStr := fmt.Sprintf("%sT%sZ", date, tm)
-	ts, _ := time.Parse(time.RFC3339, tsStr) // se falhar, usa now
+	ts, _ := time.Parse(time.RFC3339, tsStr)
 	if ts.IsZero() {
 		ts = time.Now().UTC()
 	}
@@ -104,10 +99,9 @@ func (p *Provider) GetQuote(ticker string) (contract_quote.Quote, error) {
 	return contract_quote.Quote{
 		Ticker:    strings.ToUpper(sym),
 		Price:     price,
-		Currency:  "USD", // stooq não retorna currency; assumimos USD para tickers .US
+		Currency:  "USD",
 		Timestamp: ts,
 	}, nil
 }
 
-// Garantia de interface
 var _ contract_quote.Provider = (*Provider)(nil)

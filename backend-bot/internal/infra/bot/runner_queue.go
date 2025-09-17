@@ -37,25 +37,20 @@ func (r *QueueRunner) Start(ctx context.Context) error {
 
 		case d, ok := <-deliveries:
 			if !ok {
-				// consumer fechou
 				return nil
 			}
 
-			// Log básico do delivery
 			log.Printf("[queue] received msg id=%s key=%s headers=%v", d.ID(), d.Key(), d.Headers())
 
-			// 1) Desserializa payload
 			var job contract_job.StockCommandJob
 			if err := json.Unmarshal(d.Body(), &job); err != nil {
 				log.Printf("[queue] invalid payload id=%s err=%v", d.ID(), err)
-				_ = d.Nack(ctx, false) // descarta
+				_ = d.Nack(ctx, false)
 				continue
 			}
 
-			// 2) Processa
 			res, perr := r.processor.Process(ctx, job)
 
-			// 3) Decide ack/nack
 			if perr != nil || res == contract_bot.ProcessTransientFailure {
 				log.Printf("[queue] transient failure id=%s err=%v → requeue", d.ID(), perr)
 				_ = d.Nack(ctx, true)

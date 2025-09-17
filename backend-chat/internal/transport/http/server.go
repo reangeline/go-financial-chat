@@ -68,13 +68,19 @@ func ServerHttp(db *sql.DB, rdb *redis.Client, config config.Config) {
 
 	mu, err := di.InitializeMessage(db, hub, config)
 	if err != nil {
-		log.Fatalf("failed to initialize message controller: %v", err)
+		log.Fatalf("failed to initialize message: %v", err)
+	}
+
+	ro, err := di.InitializeRoom(db)
+	if err != nil {
+		log.Fatalf("failed to initialize room: %v", err)
 	}
 
 	route.InitializeUserRoutes(su, router)
 	route.InitializeLoginRoutes(au, router)
 	route.InitializeMessageRoutes(mu, router, config.SecretJWT)
 	route.InitializeWSRoutes(wsh, router)
+	route.InitializeRoomRoutes(ro, router, config.SecretJWT)
 
 	if err := di.InitializeBotResultConsumer(db, hub, config); err != nil {
 		log.Fatalf("init result consumer: %v", err)
