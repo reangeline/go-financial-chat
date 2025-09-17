@@ -1,29 +1,60 @@
-TEST_DIR=./test/unit/...
-FUZZ_TEST_DIR=./test/unit/internal/domain/entity/...
+# --- Vars ---
+BACKEND_CHAT_DIR := backend-chat
+BACKEND_BOT_DIR  := backend-bot
+FRONTEND_DIR     := frontend
 
-.PHONY: tidy build
+BIN_DIR := bin
+CHAT_BIN := $(BIN_DIR)/backend-chat
+BOT_BIN  := $(BIN_DIR)/backend-bot
 
+GO_TEST_FLAGS := -race -count=1
+GO_BUILD_FLAGS := -ldflags="-s -w"
 
-tidy:
-	(cd backend-chat && go mod tidy)
-	(cd backend-bot  && go mod tidy)
+# --- Meta ---
+.PHONY: all test build build-chat build-bot build-frontend clean
 
-build:
-	(cd backend-chat && go build ./cmd/api)
-	(cd backend-bot  && go build ./cmd/bot-worker)
+# Run tests + build everything
+all: test build docker-up
 
-tests: clean
-	@echo "==> Running all unit tests"
-	go test $(TEST_DIR) -race -count=1
+# --- Tests ---
+test:
+	@echo "→ Running Go tests (backend-chat + backend-bot)..."
+	@cd $(BACKEND_CHAT_DIR) && go test $(GO_TEST_FLAGS) ./...
+	@cd $(BACKEND_BOT_DIR)  && go test $(GO_TEST_FLAGS) ./...
 
-cover: 
-	@echo "==> Running cover tests"
-	go test $(TEST_DIR) -coverprofile=cover.out && go tool cover -func=cover.out
+# --- Build ---
+build: build-chat build-bot build-frontend
 
-fuzz:
-	@echo "==> Running fuzz tests"
-	go test $(FUZZ_TEST_DIR) -fuzz=Fuzz -fuzztime=5s
+$(BIN_DIR):
+	@mkdir -p $(BIN_DIR)
 
+build-chat: $(BIN_DIR)
+	@echo "→ Building backend-chat..."
+	@cd $(BACKEND_CHAT_DIR) && go build $(GO_BUILD_FLAGS) -o ../$(CHAT_BIN) ./cmd/api
+	@echo "✔ Built $(CHAT_BIN)"
+
+build-bot: $(BIN_DIR)
+	@echo "→ Building backend-bot..."
+	@cd $(BACKEND_BOT_DIR) && go build $(GO_BUILD_FLAGS) -o ../$(BOT_BIN) ./cmd/bot-worker
+	@echo "✔ Built $(BOT_BIN)"
+
+build-frontend:
+	@echo "→ Building frontend..."
+	@cd $(FRONTEND_DIR) && npm install && npm run build
+	@echo "✔ Frontend build done"
+
+# ---- Docker ----
+docker-up:
+	@echo ">>> Starting Docker Compose..."
+	docker compose up -d --build
+
+docker-down:
+	@echo ">>> Stopping Docker Compose..."
+	docker compose down --volumes
+
+# --- Clean ---
 clean:
-	@echo "==> Cleaning test cache"
-	go clean -testcache
+	@echo "→ Cleaning build artifacts..."
+	@rm -rf $(BIN_DIR)
+	@cd $(FRONTEND_DIR) && rm -rf node_modules dist
+	@echo "✔ Clean complete"

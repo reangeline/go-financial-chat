@@ -28,12 +28,10 @@ export default function Chat() {
   const listRef = useRef<HTMLDivElement>(null);
   const idsRef = useRef<Set<string>>(new Set()); // dedupe
 
-  // se não logado → login
   useEffect(() => {
     if (!access_token) nav("/login", { replace: true });
   }, [access_token, nav]);
 
-  // resolve roomId (1a etapa)
   useEffect(() => {
     if (!access_token) return;
     let cancel = false;
@@ -53,14 +51,12 @@ export default function Chat() {
     };
   }, [access_token, roomName]);
 
-  // scroll ao fim quando a quantidade muda
   useEffect(() => {
     const el = listRef.current;
     if (!el) return;
     el.scrollTop = el.scrollHeight;
   }, [messages.length]);
 
-  // carga inicial via HTTP (2a etapa — só quando roomId estiver resolvido)
   useEffect(() => {
     if (!access_token || !roomId) return;
     let cancel = false;
@@ -69,7 +65,6 @@ export default function Chat() {
     listLastMessages(access_token, roomId, 50)
       .then((msgs) => {
         if (cancel) return;
-        // queremos antigas em cima, novas embaixo: ordenar ASC por createdAt
         const ordered = msgs.slice().sort((a, b) => a.createdAt - b.createdAt);
         idsRef.current = new Set(ordered.map((m) => m.id));
         setMessages(ordered);
@@ -85,10 +80,9 @@ export default function Chat() {
     };
   }, [access_token, roomId]);
 
-  // WebSocket: entrar após roomId e token (3a etapa)
   useEffect(() => {
     if (!access_token || !roomId) return;
-    if (wsRef.current) return; // evita duplicar
+    if (wsRef.current) return; 
 
     const url = new URL(`${WS_BASE}/ws`);
     url.searchParams.set("room_id", roomId);
@@ -111,19 +105,19 @@ export default function Chat() {
         const data = JSON.parse(ev.data);
 
         if (data?.type === "snapshot" && Array.isArray(data.messages)) {
-          // snapshot inicial: normaliza todos, cria createdAt incremental
+
           let now = Date.now() - data.messages.length;
           const snap = data.messages.map((w: any) =>
             normalizeMessage(w, ++now)
           );
-          // garantir ordem ASC (antigas em cima)
+
           snap.sort((a: Message, b: Message) => a.createdAt - b.createdAt);
           idsRef.current = new Set(snap.map((m: any) => m.id));
           setMessages(snap);
           return;
         }
 
-        // mensagem única
+
         const msg = normalizeMessage(data, Date.now());
         if (!msg.id || idsRef.current.has(msg.id)) return;
 
@@ -134,7 +128,7 @@ export default function Chat() {
           return next;
         });
       } catch {
-        // pode ser ping/controle
+
       }
     };
 
@@ -151,9 +145,8 @@ export default function Chat() {
     setText("");
     try {
       await sendMessage(access_token, t);
-      // chegará via WS
     } catch (e: any) {
-      alert(e?.message ?? "Falha ao enviar");
+      alert(e?.message ?? "Error");
     }
   }
 
@@ -192,7 +185,7 @@ export default function Chat() {
       <form onSubmit={onSend} style={styles.form}>
         <input
           style={styles.input}
-          placeholder='Digite sua mensagem (ex.: /stock=AAPL)'
+          placeholder='Enter your message (ex.: /stock=AAPL)'
           value={text}
           onChange={(e) => setText(e.currentTarget.value)}
         />

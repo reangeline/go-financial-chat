@@ -17,8 +17,6 @@ func NewListLastMessagesUseCase(
 	}
 }
 
-// Execute retorna as últimas N mensagens de uma sala (ordenadas DESC no repo).
-// Se limit <= 0, assume 50 como padrão.
 func (uc *ListLastMessagesUseCase) Execute(authorID, roomID string, limit int) ([]entity_message.Message, error) {
 	if authorID == "" {
 		return nil, contract_repository.ErrUnauthorized

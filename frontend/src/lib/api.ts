@@ -31,9 +31,6 @@ export async function findRoomByName(token: string, roomname = "general"): Promi
   const res = await fetch(url.toString(), { headers: { Authorization: `Bearer ${token}` } });
   if (!res.ok) throw new Error(`Erro ao buscar sala (${res.status})`);
 
-  // Aceita 2 formatos:
-  // A) { id, roomname }
-  // B) { room: { id, roomname } }
   const body = await res.json();
   const room: Room = body?.room ?? body;
 

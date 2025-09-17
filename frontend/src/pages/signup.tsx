@@ -30,22 +30,20 @@ export default function Signup() {
       })
 
       if (res.status === 201) {
-        // alguns handlers retornam { id, userName } ou { idUser, userName }
-        // como não precisamos desses campos aqui, só confirmamos e redirecionamos
-        setSuccess("Usuário criado com sucesso! Redirecionando para login...")
+        setSuccess("User created successfully! Redirecting to login....")
         setTimeout(() => navigate("/login"), 1000)
         return
       }
 
       // tenta ler erro do backend
-      let msg = "Falha ao criar usuário."
+      let msg = "Erro to created user."
       try {
         const data = await res.json()
         if (data?.error) msg = data.error
       } catch {}
       setError(`${msg} (HTTP ${res.status})`)
     } catch (err: any) {
-      setError(err?.message ?? "Erro inesperado.")
+      setError(err?.message ?? "Error.")
     } finally {
       setLoading(false)
     }
@@ -73,7 +71,7 @@ export default function Signup() {
           boxShadow: "0 6px 20px rgba(0,0,0,.05)",
         }}
       >
-        <h2 style={{ margin: 0, marginBottom: 16 }}>Criar conta</h2>
+        <h2 style={{ margin: 0, marginBottom: 16 }}>Create account</h2>
 
         <label style={{ display: "block", fontSize: 14, marginBottom: 6 }}>
           Username
@@ -154,11 +152,11 @@ export default function Signup() {
             marginTop: 4,
           }}
         >
-          {loading ? "Criando..." : "Criar conta"}
+          {loading ? "Creating..." : "Create user"}
         </button>
 
         <div style={{ marginTop: 12, fontSize: 14, textAlign: "center" }}>
-          Já tem conta? <Link to="/login">Entrar</Link>
+          Do you have account? <Link to="/login">Login</Link>
         </div>
       </form>
     </div>

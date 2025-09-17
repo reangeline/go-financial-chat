@@ -3,8 +3,6 @@ import { useState } from "react";
 import { login, saveAuthToStorage } from "../lib/api";
 import { useNavigate } from "react-router-dom";
 
-
-
 export default function Login() {
   const nav = useNavigate();
   const [username, setUsername] = useState("");
@@ -28,7 +26,6 @@ export default function Login() {
     try {
       const auth = await login(u, p);
       saveAuthToStorage(auth);
-      // após logar, vá para o chat
       nav("/chat", { replace: true });
     } catch (e: any) {
       setErr(e?.message ?? "Falha ao autenticar");
@@ -41,7 +38,7 @@ export default function Login() {
     <div style={styles.wrap}>
       <form onSubmit={onSubmit} style={styles.card} autoComplete="on">
         <h1 style={{ margin: 0 }}>Financial Chat</h1>
-        <p style={{ marginTop: 8, opacity: 0.8 }}>Acesse sua conta</p>
+        <p style={{ marginTop: 8, opacity: 0.8 }}>Access your account</p>
 
         <label style={styles.label}>
           Usuário
@@ -69,7 +66,7 @@ export default function Login() {
               type="button"
               onClick={() => setShowPass((v) => !v)}
               style={styles.peekBtn}
-              aria-label={showPass ? "Ocultar senha" : "Mostrar senha"}
+              aria-label={showPass ? "Hide password" : "Show password"}
             >
               {showPass ? "🙈" : "👁️"}
             </button>
@@ -86,9 +83,14 @@ export default function Login() {
           {loading ? "Entrando..." : "Entrar"}
         </button>
 
-        <div style={{ fontSize: 12, opacity: 0.7, marginTop: 8 }}>
-          API: {import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080"}
-        </div>
+        <button
+          type="button"
+          onClick={() => nav("/signup")}
+          style={{ ...styles.primaryBtn, background: "#4ade80", marginTop: 4 }}
+        >
+          Create Account
+        </button>
+
       </form>
     </div>
   );
