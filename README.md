@@ -29,6 +29,8 @@ This project was designed with **DDD principles**, **Clean Architecture**, and a
   Clone the repository:
    git clone https://github.com/reangeline/go-financial-chat.git
    cd go-financial-chat
+   git checkout main
+   git pull
    make all
 
    This will:
