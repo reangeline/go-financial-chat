@@ -63,3 +63,32 @@ func (r *UserRepository) FindByUserName(userName string) (entity_user.User, erro
 
 	return user, nil
 }
+
+func (r *UserRepository) FindById(idUser string) (entity_user.User, error) {
+	query := `SELECT id, username, pass_hash, created_at FROM users WHERE id = $1`
+
+	row := r.dbConn.QueryRow(query, idUser)
+
+	var user entity_user.User
+	var (
+		id, username, passHash string
+		createdAt              time.Time
+	)
+
+	if err := row.Scan(&id, &username, &passHash, &createdAt); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return entity_user.User{}, ErrUserNotFound
+		}
+		return entity_user.User{}, err
+	}
+
+	user, err := entity_user.NewUser(username, passHash)
+	if err != nil {
+		return entity_user.User{}, err
+	}
+
+	user.SetID(id)
+	user.SetCreatedAt(createdAt)
+
+	return user, nil
+}

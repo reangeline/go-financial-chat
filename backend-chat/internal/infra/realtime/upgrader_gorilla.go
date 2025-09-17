@@ -1,8 +1,9 @@
-// internal/infra/realtime/upgrader_gorilla.go
 package realtime
 
 import (
 	"net/http"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -11,19 +12,18 @@ import (
 
 // ---------- Conn (adapter) ----------
 
-type gorillaConn struct {
-	c *websocket.Conn
-}
+type gorillaConn struct{ c *websocket.Conn }
 
 func (g *gorillaConn) Write(data []byte) error {
-	// Deadline evita travar em clientes lentos
 	_ = g.c.SetWriteDeadline(time.Now().Add(10 * time.Second))
 	return g.c.WriteMessage(websocket.TextMessage, data)
 }
-
 func (g *gorillaConn) Close() error {
-	// Envia close frame e fecha
-	_ = g.c.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""), time.Now().Add(2*time.Second))
+	_ = g.c.WriteControl(
+		websocket.CloseMessage,
+		websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""),
+		time.Now().Add(2*time.Second),
+	)
 	return g.c.Close()
 }
 
@@ -33,39 +33,46 @@ type GorillaUpgrader struct {
 	upgrader websocket.Upgrader
 }
 
-// allowedOrigins: lista de origins aceitos (ex.: http://localhost:3000).
-// Se vazio, permite todos (útil apenas para desenvolvimento).
+// allowedOrigins: lista de origins aceitos (ex.: "http://localhost:5173").
+// Se vazio, permite todos (útil em desenvolvimento).
 func NewGorillaUpgrader(allowedOrigins []string) *GorillaUpgrader {
 	u := websocket.Upgrader{
-		// Tamanhos padrão — ajuste se precisar
 		ReadBufferSize:  1024,
 		WriteBufferSize: 1024,
+		CheckOrigin: func(r *http.Request) bool {
+			origin := r.Header.Get("Origin")
 
-		// Validação de origem (CORS do WS)
-		// CheckOrigin: func(r *http.Request) bool {
-		// 	if len(allowedOrigins) == 0 {
-		// 		return true
-		// 	}
-		// 	origin := r.Header.Get("Origin")
-		// 	return slices.Contains(allowedOrigins, origin)
-		// },
+			// Sem Origin (ex.: Insomnia) → permitir
+			if strings.TrimSpace(origin) == "" {
+				return true
+			}
+
+			// Sem lista → permitir tudo (dev)
+			if len(allowedOrigins) == 0 {
+				return true
+			}
+
+			// Correspondência exata
+			if slices.Contains(allowedOrigins, origin) {
+				return true
+			}
+
+			// (Opcional) prefixo para subdomínios em dev, ex.: http://localhost:
+			if strings.HasPrefix(origin, "http://localhost:") || strings.HasPrefix(origin, "https://localhost:") {
+				// Se quiser liberar qualquer porta do localhost
+				return true
+			}
+
+			return false
+		},
 	}
 	return &GorillaUpgrader{upgrader: u}
 }
 
 func (g *GorillaUpgrader) Upgrade(w http.ResponseWriter, r *http.Request) (contract.Conn, error) {
-	// Handshake HTTP → WS
 	conn, err := g.upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		return nil, err
 	}
-
-	// Opcionalmente: configure limites/heartbeats aqui (read limit, pong handler etc.)
-	// conn.SetReadLimit(1 << 20) // 1MB por mensagem
-	// conn.SetPongHandler(func(string) error {
-	// 	_ = conn.SetReadDeadline(time.Now().Add(60 * time.Second))
-	// 	return nil
-	// })
-
 	return &gorillaConn{c: conn}, nil
 }

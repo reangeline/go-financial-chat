@@ -3,7 +3,6 @@ package handlers
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"log"
 
 	"github.com/reangeline/go-financial-chat/backend-chat/internal/app/dto"
@@ -26,31 +25,26 @@ func NewBotResultHandler(
 }
 
 func (h *BotResultHandler) Handle(ctx context.Context, ev contract_events.StockResultEvent) error {
-	// 1) Persiste a mensagem do bot
 
 	msg, err := h.createBotMsgUC.Execute(ev.RoomID, ev.BotUserID, ev.Text)
 	if err != nil {
 		return err
 	}
 
-	// 2) Broadcast para a room via WS Hub
 	out := dto.MessageItemDTO{
 		ID:       msg.ID(),
 		AuthorID: &[]string{msg.AuthorID()}[0],
 		RoomID:   msg.RoomID(),
 		Text:     msg.Text(),
+		Username: "bot-1",
 	}
-
-	fmt.Println(out)
 
 	payload, _ := json.Marshal(out)
 	if err := h.hub.Publish(msg.RoomID(), payload); err != nil {
-		// Não falha o consumo se o broadcast cair; só loga
 		log.Printf("bot-result: hub publish failed: %v", err)
 	}
 
 	return nil
 }
 
-// garanta que implementa a interface
 var _ contract_queue.ResultHandler = (*BotResultHandler)(nil)

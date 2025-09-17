@@ -9,6 +9,7 @@ type SendMessageOutputDTO struct {
 	AuthorID string `json:"author_id"`
 	RoomID   string `json:"room_id"`
 	Text     string `json:"text"`
+	Username string `json:"username"`
 }
 
 // Entrada para o UC (você pode usar RoomID fixo "general" no handler, mas deixo explícito aqui).
@@ -29,4 +30,5 @@ type MessageItemDTO struct {
 	AuthorID *string `json:"author_id,omitempty"`
 	RoomID   string  `json:"room_id"`
 	Text     string  `json:"text"`
+	Username string  `json:"username"`
 }

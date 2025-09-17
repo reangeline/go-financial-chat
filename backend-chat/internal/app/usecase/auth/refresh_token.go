@@ -16,7 +16,7 @@ var (
 type RefreshResult struct {
 	AccessToken      string
 	AccessExpiresAt  time.Time
-	RefreshToken     string // novo (rotaçao)
+	RefreshToken     string
 	RefreshExpiresAt time.Time
 	SessionID        string
 	IDUser           string
@@ -39,14 +39,11 @@ func NewRefreshTokenUseCase(tokens contract_auth.TokenManager, sessions contract
 }
 
 func (uc *RefreshTokenUseCase) Execute(refreshRaw string, now time.Time) (RefreshResult, error) {
-	// 1) Verificar token
 	cl, err := uc.tokens.VerifyRefreshToken(refreshRaw)
 	if err != nil {
 		return RefreshResult{}, ErrInvalidRefresh
 	}
-	// exp/iat já verificados pelo token manager
 
-	// 2) Carregar sessão
 	sess, err := uc.sessions.Get(cl.SessionID)
 	if err != nil || sess.ID == "" {
 		return RefreshResult{}, ErrInvalidRefresh
@@ -55,13 +52,11 @@ func (uc *RefreshTokenUseCase) Execute(refreshRaw string, now time.Time) (Refres
 		return RefreshResult{}, ErrInvalidRefresh
 	}
 
-	// 3) Checar hash do refresh
 	h := sha256.Sum256([]byte(refreshRaw))
 	if hex.EncodeToString(h[:]) != sess.RefreshHash {
 		return RefreshResult{}, ErrInvalidRefresh
 	}
 
-	// 4) Emitir novos tokens (rotação do refresh)
 	access, accessExp, err := uc.tokens.IssueAccessToken(sess.IDUser, sess.ID, uc.AccessTTL, nil)
 	if err != nil {
 		return RefreshResult{}, err
@@ -72,7 +67,6 @@ func (uc *RefreshTokenUseCase) Execute(refreshRaw string, now time.Time) (Refres
 		return RefreshResult{}, err
 	}
 
-	// 5) Atualizar sessão: novo hash + last used + nova expiração
 	nh := sha256.Sum256([]byte(newRefresh))
 	sess.RefreshHash = hex.EncodeToString(nh[:])
 	sess.LastUsedAt = now.UTC()

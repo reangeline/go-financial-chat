@@ -14,18 +14,15 @@ import (
 	queuehandlers "github.com/reangeline/go-financial-chat/backend-chat/internal/transport/queue/handlers"
 )
 
-// InitializeBotResultConsumer cria o consumer de "bot.stock.result" e inicia o loop em goroutine.
 func InitializeBotResultConsumer(db *sql.DB, hub contract_realtime.Hub, cfg config.Config) error {
-	// Usecase para persistir mensagens do bot
+
 	msgRepo := repository.NewMessageRepository(db)
 	roomRepo := repository.NewRoomRepository(db)
 	createBotUC := message_usecase.NewCreateBotMessageUseCase(msgRepo, roomRepo)
 
-	// Handler de domínio + adapter de fila
 	inner := queuehandlers.NewBotResultHandler(createBotUC, hub)
 	adapter := queuehandlers.NewBotResultAdapter(inner)
 
-	// Consumer RabbitMQ
 	ctx := context.Background()
 
 	prefetch := 10
@@ -41,7 +38,7 @@ func InitializeBotResultConsumer(db *sql.DB, hub contract_realtime.Hub, cfg conf
 		ctx,
 		cfg.RabbitURI,
 		cfg.RabbitExchange,
-		cfg.RabbitResultQueue, // ex.: "bot.stock.result.q"
+		cfg.RabbitResultQueue,
 		prefetch,
 		durable,
 	)
@@ -50,12 +47,8 @@ func InitializeBotResultConsumer(db *sql.DB, hub contract_realtime.Hub, cfg conf
 		return err
 	}
 
-	// Inicia o subscribe em background
 	go func() {
-		log.Printf("[chat] subscribing results queue=%s key=%s exchange=%s",
-			cfg.RabbitResultQueue, cfg.RabbitResultBinding, cfg.RabbitExchange)
-
-		if err := consumer.Subscribe(ctx, cfg.RabbitResultBinding /* ex.: "bot.stock.result" */, adapter); err != nil {
+		if err := consumer.Subscribe(ctx, cfg.RabbitResultBinding, adapter); err != nil {
 			log.Printf("result-consumer stopped: %v", err)
 		}
 	}()

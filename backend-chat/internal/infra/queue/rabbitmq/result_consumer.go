@@ -86,10 +86,8 @@ func NewResultConsumerRabbit(
 }
 
 func (c *ResultConsumerRabbit) Start(ctx context.Context, handler contract_queue.ResultHandler) error {
-	fmt.Println(c.queue, "xxxx c.queue")
 
 	msgs, err := c.ch.Consume(c.queue, "bot.stock.result", false, false, false, false, nil)
-	fmt.Println(msgs, "xxxx")
 	if err != nil {
 		return fmt.Errorf("consume: %w", err)
 	}

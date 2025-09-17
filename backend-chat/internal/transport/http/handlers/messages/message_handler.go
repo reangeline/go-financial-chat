@@ -12,6 +12,7 @@ import (
 	realtime "github.com/reangeline/go-financial-chat/backend-chat/internal/domain/contract/realtime"
 	contract_repository "github.com/reangeline/go-financial-chat/backend-chat/internal/domain/contract/repository/message"
 	contract_usecase "github.com/reangeline/go-financial-chat/backend-chat/internal/domain/contract/usecase/message"
+	contract_usecase_user "github.com/reangeline/go-financial-chat/backend-chat/internal/domain/contract/usecase/user"
 	"github.com/reangeline/go-financial-chat/backend-chat/internal/transport/http/helpers"
 	"github.com/reangeline/go-financial-chat/backend-chat/internal/transport/http/middleware"
 )
@@ -22,24 +23,28 @@ type wsMessagePayload struct {
 	AuthorID string `json:"author_id"`
 	RoomID   string `json:"room_id"`
 	Text     string `json:"text"`
+	Username string `json:"username"`
 }
 
 type MessageHandler struct {
 	sendMessageUseCase      contract_usecase.SendMessageUseCase
 	listLastMessagesUseCase contract_usecase.ListLastMessagesUseCase
-	hub                     realtime.Hub // <-- novo
-
+	hub                     realtime.Hub
+	findUserByIdNameUseCase contract_usecase_user.FindUserByIdNameUseCase
 }
 
 func NewMessageHandler(
 	sendMessageUseCase contract_usecase.SendMessageUseCase,
 	listLastMessagesUseCase contract_usecase.ListLastMessagesUseCase,
 	hub realtime.Hub, // <-- novo
+	findUserByIdNameUseCase contract_usecase_user.FindUserByIdNameUseCase,
+
 ) *MessageHandler {
 	return &MessageHandler{
 		sendMessageUseCase:      sendMessageUseCase,
 		listLastMessagesUseCase: listLastMessagesUseCase,
 		hub:                     hub,
+		findUserByIdNameUseCase: findUserByIdNameUseCase,
 	}
 }
 
@@ -94,45 +99,45 @@ func (h *MessageHandler) SendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	user, err := h.findUserByIdNameUseCase.Execute(authorID)
+	if err != nil {
+		helpers.WriteJSON(w, http.StatusInternalServerError, errorResponse{Error: "user not found"})
+		return
+	}
+
 	// Monta saída
 	out := dto.SendMessageOutputDTO{
 		ID:       msg.ID(),
 		AuthorID: msg.AuthorID(),
 		RoomID:   msg.RoomID(),
 		Text:     msg.Text(),
+		Username: user.UserName(),
 	}
 
 	payload := wsMessagePayload{
 		Type:     "message",
 		ID:       out.ID,
 		AuthorID: out.AuthorID,
-		RoomID:   out.RoomID, // ex.: "general"
+		RoomID:   out.RoomID,
 		Text:     out.Text,
+		Username: out.Username,
 	}
 
 	if data, err := json.Marshal(payload); err == nil {
-		// não falhe a requisição se o publish der erro — o dado já foi persistido
 		_ = h.hub.Publish(out.RoomID, data)
 	}
 
-	// Location opcional
 	w.Header().Set("Location", "/messages/"+out.ID)
 	helpers.WriteJSON(w, http.StatusCreated, out)
 }
 
-// SendMessage recebe o texto da mensagem, resolve a room default via usecase e persiste.
-// Requer que o ID do usuário já autenticado esteja disponível (header "X-User-ID" por enquanto).
 func (h *MessageHandler) ListLastMessages(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 
-	// Auth provisória via header
-	// authorID := strings.TrimSpace(r.Header.Get("X-User-ID"))
-
 	authorID := middleware.UserIDFromContext(r)
-	fmt.Println("ListLastMessages authorID:", authorID)
 
 	if authorID == "" {
 		helpers.WriteJSON(w, http.StatusUnauthorized, errorResponse{Error: "usuário não autenticado"})
@@ -142,16 +147,13 @@ func (h *MessageHandler) ListLastMessages(w http.ResponseWriter, r *http.Request
 	q := r.URL.Query()
 	roomID := strings.TrimSpace(q.Get("room_id"))
 	if roomID == "" {
-		roomID = defaultRoomID // default
+		roomID = defaultRoomID
 	}
 
 	limit := defaultLimit
 	if s := strings.TrimSpace(q.Get("limit")); s != "" {
 		if n, err := strconv.Atoi(s); err == nil && n > 0 {
-			limit = n
-			if limit > maxLimit { // guard-rail opcional
-				limit = maxLimit
-			}
+			limit = min(n, maxLimit)
 		} else {
 			helpers.WriteJSON(w, http.StatusBadRequest, errorResponse{Error: "limit inválido"})
 			return
@@ -173,16 +175,25 @@ func (h *MessageHandler) ListLastMessages(w http.ResponseWriter, r *http.Request
 	}
 
 	out := dto.ListLastMessagesOutputDTO{Messages: make([]dto.MessageItemDTO, 0, len(msgs))}
+
 	for _, m := range msgs {
+		user, err := h.findUserByIdNameUseCase.Execute(m.AuthorID())
+		if err != nil {
+			helpers.WriteJSON(w, http.StatusInternalServerError, errorResponse{Error: "user not found"})
+			return
+		}
+
 		var authorPtr *string
 		if id := strings.TrimSpace(m.AuthorID()); id != "" {
 			authorPtr = &id
 		}
+
 		out.Messages = append(out.Messages, dto.MessageItemDTO{
 			ID:       m.ID(),
 			AuthorID: authorPtr,
 			RoomID:   m.RoomID(),
 			Text:     m.Text(),
+			Username: user.UserName(),
 		})
 	}
 

@@ -18,7 +18,7 @@ func InitializeAuth(db *sql.DB, rdb *redis.Client, secretJwt string) (*handler.A
 	hasherBcrypt := hasher_bcrypt.NewBcryptHasher(bcrypt.DefaultCost)
 	tokenManager := auth_service.NewTokenManager(secretJwt)
 
-	sessionStore := session_store.NewRedisSessionStore(rdb) // Passe a instância do Redis aqui
+	sessionStore := session_store.NewRedisSessionStore(rdb)
 
 	authService := auth_service.NewAuthenticateService(userRepo, hasherBcrypt, tokenManager, sessionStore)
 

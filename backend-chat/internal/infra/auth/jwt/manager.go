@@ -2,6 +2,8 @@ package provider_auth
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -62,26 +64,38 @@ func (m *JWTManager) VerifyRefreshToken(token string) (contract.Claims, error) {
 }
 
 func (m *JWTManager) verifyWithType(token, wantType string) (contract.Claims, error) {
-	parsed, err := jwt.Parse(token, func(t *jwt.Token) (any, error) {
+	claims := jwt.MapClaims{}
+	parser := jwt.NewParser(
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+		jwt.WithLeeway(30*time.Second), // tolerância
+	)
+
+	tok, err := parser.ParseWithClaims(token, claims, func(t *jwt.Token) (any, error) {
 		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, errors.New("unexpected signing method")
 		}
 		return m.secret, nil
 	})
-	if err != nil || !parsed.Valid {
-		return contract.Claims{}, errors.New("invalid token")
+	if err != nil || !tok.Valid {
+		return contract.Claims{}, fmt.Errorf("invalid token: %w", err)
 	}
-	claims, ok := parsed.Claims.(jwt.MapClaims)
-	if !ok {
-		return contract.Claims{}, errors.New("invalid claims")
+
+	// Se o emissor antigo não setou typ, aceite como "access" por padrão
+	if wantType != "" {
+		if typ, _ := claims["typ"].(string); typ != "" && typ != wantType {
+			return contract.Claims{}, errors.New("wrong token type")
+		}
 	}
-	if typ, _ := claims["typ"].(string); typ != wantType {
-		return contract.Claims{}, errors.New("wrong token type")
-	}
+
 	sub, _ := claims["sub"].(string)
 	sid, _ := claims["sid"].(string)
 	iatUnix, _ := claims["iat"].(float64)
 	expUnix, _ := claims["exp"].(float64)
+
+	if strings.TrimSpace(sub) == "" {
+		return contract.Claims{}, errors.New("missing sub")
+	}
+
 	return contract.Claims{
 		Subject:   sub,
 		SessionID: sid,

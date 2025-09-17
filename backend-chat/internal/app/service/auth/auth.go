@@ -41,26 +41,21 @@ func NewAuthenticateService(
 
 func (uc *AuthenticateService) Login(username, plainPassword, userAgent, ip string, now time.Time) (dto.LoginOutputDTO, error) {
 
-	// 2) Buscar usuário
 	u, err := uc.repo.FindByUserName(username)
 	if err != nil {
 		return dto.LoginOutputDTO{}, err
 	}
 	if u.ID() == "" {
-		// (opcional) dummy compare para equalizar timing
 		_ = uc.hasher.Compare("x", "$2a$10$abcdefghijklmnopqrstuv") // hash dummy se usar bcrypt
 		return dto.LoginOutputDTO{}, contract_auth.ErrInvalidCredentials
 	}
 
-	// 3) Validar senha
 	if err := uc.hasher.Compare(plainPassword, u.PassHash()); err != nil {
 		return dto.LoginOutputDTO{}, contract_auth.ErrInvalidCredentials
 	}
 
-	// 4) Criar sessão
 	sid := uuid.NewString()
 
-	// 5) Emitir tokens
 	access, accessExp, err := uc.tokens.IssueAccessToken(u.ID(), sid, uc.AccessTTL, nil)
 	if err != nil {
 		return dto.LoginOutputDTO{}, err
@@ -71,7 +66,6 @@ func (uc *AuthenticateService) Login(username, plainPassword, userAgent, ip stri
 		return dto.LoginOutputDTO{}, err
 	}
 
-	// 6) Persistir sessão com hash do refresh
 	h := sha256.Sum256([]byte(refresh))
 	sess := contract_auth.Session{
 		ID:          sid,
@@ -83,6 +77,7 @@ func (uc *AuthenticateService) Login(username, plainPassword, userAgent, ip stri
 		UserAgent:   userAgent,
 		IP:          ip,
 	}
+
 	if err := uc.sessions.Create(sess); err != nil {
 		return dto.LoginOutputDTO{}, err
 	}

@@ -32,6 +32,7 @@ type Config struct {
 	RedisPassword      string
 	RedisDB            string
 	SecretJWT          string
+	AuthIssuer         string
 	RabbitURI          string
 	RabbitExchange     string
 	RabbitExchangeKind string
@@ -40,7 +41,7 @@ type Config struct {
 	StooqBaseURL       string
 	BotUserID          string
 
-	RabbitResultQueue   string // ex.: "bot.stock.result.q" (adicione no config)
+	RabbitResultQueue   string
 	RabbitResultBinding string
 }
 
@@ -60,6 +61,7 @@ func Load() Config {
 		RedisPassword: getenv("REDIS_PASSWORD", ""),
 		RedisDB:       getenv("REDIS_DB", "0"),
 		SecretJWT:     getenv("SECRET_JWT", "secret"),
+		AuthIssuer:    getenv("JWT_ISSUER", "go-financial-chat"),
 
 		RabbitURI:          getenv("RABBIT_URI", "amqp://guest:guest@localhost:5672/"),
 		RabbitExchange:     getenv("RABBIT_EXCHANGE", "financial-chat"),
@@ -69,7 +71,6 @@ func Load() Config {
 		RabbitQueue:  getenv("RABBIT_QUEUE", "bot-queue"),
 		StooqBaseURL: getenv("STOOQ_BASE_URL", "https://stooq.com/q/l/?f=sd2t2ohlcv&h&e=csv&s="),
 		BotUserID:    getenv("BOT_USER_ID", "bot-1"),
-		AppEnv:       getenv("APP_ENV", "development"), // development | production
 
 		RabbitResultQueue:   getenv("RABBIT_RESULT_QUEUE", "bot.stock.result.q"), // ex.: "bot.stock.result.q" (adicione no config)
 		RabbitResultBinding: getenv("RABBIT_RESULT_BINDING", "bot.stock.result"),

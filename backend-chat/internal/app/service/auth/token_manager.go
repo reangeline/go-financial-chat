@@ -2,6 +2,7 @@ package auth
 
 import (
 	"errors"
+	"maps"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -25,10 +26,7 @@ func (tm *tokenManager) IssueAccessToken(userID, sessionID string, ttl time.Dura
 		"iat": time.Now().Unix(),
 	}
 
-	// Add extra claims if provided
-	for k, v := range extra {
-		claims[k] = v
-	}
+	maps.Copy(claims, extra)
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	tokenString, err := token.SignedString([]byte(tm.secretKey))
@@ -64,11 +62,9 @@ func (tm *tokenManager) VerifyAccessToken(tokenString string) (auth.Claims, erro
 }
 
 func (tm *tokenManager) IssueRefreshToken(userID, sessionID string, ttl time.Duration, extra map[string]any) (string, time.Time, error) {
-	// Similar to IssueAccessToken, but you can differentiate claims if needed
 	return tm.IssueAccessToken(userID, sessionID, ttl, extra)
 }
 
 func (tm *tokenManager) VerifyRefreshToken(tokenString string) (auth.Claims, error) {
-	// Similar to VerifyAccessToken, but you can differentiate logic if needed
 	return tm.VerifyAccessToken(tokenString)
 }

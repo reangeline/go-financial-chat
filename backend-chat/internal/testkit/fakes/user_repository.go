@@ -48,6 +48,22 @@ func (r *FakeUserRepo) FindByUserName(userName string) (entity_user.User, error)
 	return entity_user.User{}, repository.ErrUserNotFound
 }
 
+func (r *FakeUserRepo) FindById(id string) (entity_user.User, error) {
+	if r.FindErr != nil {
+		return entity_user.User{}, r.FindErr
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	for _, u := range r.Created {
+		if u.ID() == id {
+			return u, nil
+		}
+	}
+
+	return entity_user.User{}, repository.ErrUserNotFound
+}
+
 func (r *FakeUserRepo) Seed(users ...entity_user.User) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

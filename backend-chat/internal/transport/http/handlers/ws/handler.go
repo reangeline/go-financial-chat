@@ -2,32 +2,40 @@ package ws
 
 import (
 	"encoding/json"
+	"fmt"
+	"log"
 	"net/http"
 	"strings"
 
 	realtime "github.com/reangeline/go-financial-chat/backend-chat/internal/domain/contract/realtime"
-	contract_user "github.com/reangeline/go-financial-chat/backend-chat/internal/domain/contract/repository/message"
-	contract "github.com/reangeline/go-financial-chat/backend-chat/internal/domain/contract/usecase/message"
+	contract_repo_msg "github.com/reangeline/go-financial-chat/backend-chat/internal/domain/contract/repository/message"
+	contract_uc_msg "github.com/reangeline/go-financial-chat/backend-chat/internal/domain/contract/usecase/message"
 
 	"github.com/reangeline/go-financial-chat/backend-chat/internal/transport/http/helpers"
-	"github.com/reangeline/go-financial-chat/backend-chat/internal/transport/http/middleware"
 )
+
+type TokenValidator interface {
+	ValidateAccess(token string) (userID string, err error)
+}
 
 type WSHandler struct {
 	upgrader                realtime.Upgrader
 	hub                     realtime.Hub
-	listLastMessagesUseCase contract.ListLastMessagesUseCase
+	listLastMessagesUseCase contract_uc_msg.ListLastMessagesUseCase
+	tokenValidator          TokenValidator
 }
 
 func NewWSHandler(
 	upgrader realtime.Upgrader,
 	hub realtime.Hub,
-	listLastMessagesUseCase contract.ListLastMessagesUseCase,
+	listLastMessagesUseCase contract_uc_msg.ListLastMessagesUseCase,
+	tokenValidator TokenValidator,
 ) *WSHandler {
 	return &WSHandler{
 		upgrader:                upgrader,
 		hub:                     hub,
 		listLastMessagesUseCase: listLastMessagesUseCase,
+		tokenValidator:          tokenValidator,
 	}
 }
 
@@ -35,7 +43,7 @@ type errorResponse struct {
 	Error string `json:"error"`
 }
 
-// payloads “wire”
+// payloads wire
 type snapshotPayload struct {
 	Type     string            `json:"type"` // "snapshot"
 	Messages []messageWireItem `json:"messages"`
@@ -53,49 +61,68 @@ func (h *WSHandler) Upgrade(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	//
-	// userID := strings.TrimSpace(r.Header.Get("X-User-ID"))
-	userID := middleware.UserIDFromContext(r)
 
-	if userID == "" {
-		helpers.WriteJSON(w, http.StatusUnauthorized, errorResponse{Error: "usuário não autenticado"})
+	// -------- Auth: Authorization Bearer OU query ?token=/access_token= --------
+	var token string
+	if auth := strings.TrimSpace(r.Header.Get("Authorization")); strings.HasPrefix(strings.ToLower(auth), "bearer ") {
+		token = strings.TrimSpace(auth[len("Bearer "):])
+	}
+
+	if token == "" {
+		token = strings.TrimSpace(r.URL.Query().Get("token"))
+	}
+
+	if token == "" {
+		token = strings.TrimSpace(r.URL.Query().Get("access_token"))
+	}
+	if token == "" {
+		helpers.WriteJSON(w, http.StatusUnauthorized, errorResponse{Error: "token ausente"})
 		return
 	}
 
+	userID, err := h.tokenValidator.ValidateAccess(token)
+	if err != nil || strings.TrimSpace(userID) == "" {
+		log.Printf("[ws] jwt validate error: %T %v", err, err)
+		helpers.WriteJSON(w, http.StatusUnauthorized, errorResponse{Error: "token inválido"})
+		return
+	}
+
+	// -------- Room --------
 	roomID := strings.TrimSpace(r.URL.Query().Get("room_id"))
 	if roomID == "" {
 		roomID = "general"
 	}
 
-	// 1) Busca as últimas 50 (antes do upgrade; ainda estamos em HTTP)
-	msgs, err := h.listLastMessagesUseCase.Execute(userID, roomID, 50)
-	// Trata erros do UC: 401 volta erro; “sem mensagens” vira lista vazia; outros ignoramos
-	if err != nil {
-		if err == contract_user.ErrUnauthorized {
+	// -------- Snapshot inicial (ainda HTTP; erros aqui respondem como HTTP) --------
+	msgs, listErr := h.listLastMessagesUseCase.Execute(userID, roomID, 50)
+	if listErr != nil {
+		if listErr == contract_repo_msg.ErrUnauthorized {
 			helpers.WriteJSON(w, http.StatusUnauthorized, errorResponse{Error: "usuário não autenticado"})
 			return
 		}
-		if err == contract.ErrMessageNotFound {
-			msgs = nil // lista vazia
+		if listErr == contract_uc_msg.ErrMessageNotFound {
+			msgs = nil // sem mensagens
 		}
-		// outros erros: segue sem snapshot (msgs=nil)
+		// outros erros: segue sem snapshot
 	}
 
-	// 2) Faz o upgrade
+	// -------- Upgrade HTTP -> WS --------
 	conn, err := h.upgrader.Upgrade(w, r)
 	if err != nil {
-		helpers.WriteJSON(w, http.StatusBadRequest, errorResponse{Error: "falha no upgrade websocket"})
+		// ainda é HTTP aqui
+		http.Error(w, "bad request: websocket upgrade failed", http.StatusBadRequest)
 		return
 	}
 
-	// 3) Registra no hub
+	// -------- Join no Hub (JÁ EM WS: não escreva HTTP) --------
 	if err := h.hub.Join(roomID, userID, conn); err != nil {
 		_ = conn.Close()
-		helpers.WriteJSON(w, http.StatusInternalServerError, errorResponse{Error: "falha ao ingressar na sala"})
 		return
 	}
 
-	// 4) Envia snapshot inicial (não derruba a conexão se der erro de write)
+	fmt.Println("aquissss")
+
+	// -------- Envia snapshot inicial (best-effort, via WS frame) --------
 	if msgs != nil {
 		wire := make([]messageWireItem, 0, len(msgs))
 		for _, m := range msgs {
@@ -112,9 +139,9 @@ func (h *WSHandler) Upgrade(w http.ResponseWriter, r *http.Request) {
 		}
 		payload := snapshotPayload{Type: "snapshot", Messages: wire}
 		if data, err := json.Marshal(payload); err == nil {
-			_ = conn.Write(data) // ignore erro de write aqui para não encerrar a sessão
+			_ = conn.Write(data) // ignore erro para não derrubar a sessão
 		}
 	}
 
-	// A partir daqui, o Hub gerencia a conexão (ping/pong, leaves, etc).
+	// A partir daqui, o Hub gerencia o ciclo de vida (reads/writes/ping/pong/leave).
 }

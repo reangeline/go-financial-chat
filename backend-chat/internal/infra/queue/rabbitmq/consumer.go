@@ -105,25 +105,20 @@ func (c *RabbitConsumer) Subscribe(ctx context.Context, key string, handler cont
 				return errors.New("deliveries channel closed")
 			}
 
-			// Log leve de recebimento (evita spammar payloads)
 			if d.Redelivered {
 				fmt.Printf("[RabbitConsumer] redelivered key=%s len=%d\n", d.RoutingKey, len(d.Body))
 			} else {
 				fmt.Printf("[RabbitConsumer] recv key=%s len=%d\n", d.RoutingKey, len(d.Body))
 			}
 
-			// Wrap delivery e chama handler
 			w := &rabbitDelivery{d: d}
 			ack, requeue, hErr := handler.Handle(ctx, w)
 
-			// Se o handler já Ack/Nack, não interferimos
 			if w.ackedOrNacked {
 				continue
 			}
 
-			// Decisão padrão baseada no retorno do handler
 			if hErr != nil {
-				// NACK respeitando a flag requeue do handler
 				_ = w.Nack(ctx, requeue)
 				continue
 			}
@@ -131,7 +126,6 @@ func (c *RabbitConsumer) Subscribe(ctx context.Context, key string, handler cont
 			if ack {
 				_ = w.Ack(ctx)
 			} else {
-				// sem erro e sem ack explícito → ACK por segurança
 				_ = w.Ack(ctx)
 			}
 		}
@@ -195,5 +189,4 @@ func (r *rabbitDelivery) Nack(ctx context.Context, requeue bool) error {
 	return r.d.Nack(false, requeue)
 }
 
-// Garante que implementa a interface
 var _ contract_queue.Delivery = (*rabbitDelivery)(nil)

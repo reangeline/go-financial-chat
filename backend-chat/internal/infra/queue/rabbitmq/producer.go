@@ -8,7 +8,6 @@ import (
 	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
-	// contract_queue "github.com/reangeline/go-financial-chat/backend-chat/internal/domain/contract/queue"
 )
 
 type RabbitProducer struct {
@@ -17,15 +16,14 @@ type RabbitProducer struct {
 	exchange string
 
 	confirms        <-chan amqp.Confirmation
-	notifyChanClose <-chan *amqp.Error   // channel close
-	notifyConnClose <-chan *amqp.Error   // connection close (opcional)
-	notifyBlocked   <-chan amqp.Blocking // <-- vem da CONN
+	notifyChanClose <-chan *amqp.Error
+	notifyConnClose <-chan *amqp.Error
+	notifyBlocked   <-chan amqp.Blocking
 
 	pubMu   sync.Mutex
 	timeout time.Duration
 }
 
-// NewRabbitProducer abre conexão, declara o exchange e ativa publisher confirms.
 func NewRabbitProducer(ctx context.Context, uri, exchange, kind string, durable bool) (*RabbitProducer, error) {
 	if exchange == "" {
 		return nil, errors.New("exchange obrigatório")
@@ -47,14 +45,12 @@ func NewRabbitProducer(ctx context.Context, uri, exchange, kind string, durable 
 		return nil, fmt.Errorf("rabbitmq channel: %w", err)
 	}
 
-	// declara exchange (idempotente)
 	if err := ch.ExchangeDeclare(exchange, kind, durable, false, false, false, nil); err != nil {
 		_ = ch.Close()
 		_ = conn.Close()
 		return nil, fmt.Errorf("exchange declare: %w", err)
 	}
 
-	// habilita confirms UMA vez
 	if err := ch.Confirm(false); err != nil {
 		_ = ch.Close()
 		_ = conn.Close()
@@ -66,13 +62,12 @@ func NewRabbitProducer(ctx context.Context, uri, exchange, kind string, durable 
 		ch:              ch,
 		exchange:        exchange,
 		confirms:        ch.NotifyPublish(make(chan amqp.Confirmation, 256)),
-		notifyChanClose: ch.NotifyClose(make(chan *amqp.Error, 1)),       // channel
-		notifyConnClose: conn.NotifyClose(make(chan *amqp.Error, 1)),     // (opcional) connection
-		notifyBlocked:   conn.NotifyBlocked(make(chan amqp.Blocking, 1)), // <-- AQUI
+		notifyChanClose: ch.NotifyClose(make(chan *amqp.Error, 1)),
+		notifyConnClose: conn.NotifyClose(make(chan *amqp.Error, 1)),
+		notifyBlocked:   conn.NotifyBlocked(make(chan amqp.Blocking, 1)),
 		timeout:         10 * time.Second,
 	}
 
-	// (opcional) goroutine de log de bloqueio/fechamento
 	go func() {
 		for {
 			select {
@@ -106,13 +101,11 @@ func (p *RabbitProducer) Publish(ctx context.Context, key string, payload []byte
 		return errors.New("producer not initialized")
 	}
 
-	// headers opcionais
 	h := amqp.Table{}
 	for k, v := range headers {
 		h[k] = v
 	}
 
-	// timeout default se não houver deadline
 	if _, ok := ctx.Deadline(); !ok {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, p.timeout)
@@ -128,16 +121,13 @@ func (p *RabbitProducer) Publish(ctx context.Context, key string, payload []byte
 		Timestamp:       time.Now().UTC(),
 	}
 
-	// 🔒 serialize publish + wait (a ordem dos confirms é preservada)
 	p.pubMu.Lock()
 	defer p.pubMu.Unlock()
 
-	// publish com contexto
 	if err := p.ch.PublishWithContext(ctx, p.exchange, key, false, false, pub); err != nil {
 		return fmt.Errorf("publish: %w", err)
 	}
 
-	// aguarda o PRÓXIMO confirm (em ordem)
 	select {
 	case c := <-p.confirms:
 		if !c.Ack {
@@ -168,6 +158,3 @@ func (p *RabbitProducer) Close(ctx context.Context) error {
 	}
 	return err2
 }
-
-// Implementa a interface
-// var _ contract_queue.Producer = (*RabbitProducer)(nil)
